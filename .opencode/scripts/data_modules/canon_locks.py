@@ -108,12 +108,32 @@ def save_locks(project_root: Path, locks: Iterable[Dict[str, Any]]) -> Path:
     return path
 
 
+def lock_values(lock: Dict[str, Any]) -> List[str]:
+    """一条锁允许的**全部取值**。
+
+    为什么需要多值：真书验证发现同一语义常有多种写法——同一「死亡」既有
+    `已死亡` 也有 `已死亡（遗体被发现于溪沟，确认死于能量刃）`。只锁单一
+    字符串时，锁任何一种都会误拒另一种。允许值集合是这个问题的直接解：
+    锁的是「只允许这些状态中的一种」，而不是「只允许这一个字符串」。
+
+    兼容旧记录：只有 `value` 没有 `values` 时，视为单元素集合。
+    """
+    raw = lock.get("values")
+    if isinstance(raw, list):
+        values = [str(item).strip() for item in raw if str(item or "").strip()]
+        if values:
+            return values
+    single = str(lock.get("value") or "").strip()
+    return [single] if single else []
+
+
 def add_lock(
     project_root: Path,
     subject: str,
     field: str,
     value: str,
     *,
+    also: Iterable[str] = (),
     rationale: str = "",
     chapter: int = 0,
 ) -> Dict[str, Any]:
@@ -121,6 +141,9 @@ def add_lock(
 
     覆盖而不是报错：作者改主意时应当直接生效，而不是先删再加。
     返回值带 `created`（True = 新增，False = 覆盖）。
+
+    `also` 是**额外的允许取值**：用于同一语义有多种写法的字段（见
+    `lock_values` 的说明）。列表顺序保留，首值仍写进 `value` 以兼容旧读取方。
     """
     subject = str(subject or "").strip()
     field = str(field or "").strip()
@@ -128,12 +151,19 @@ def add_lock(
     if not subject or not field or not value:
         raise ValueError("subject / field / value 都不能为空")
 
+    values: List[str] = [value]
+    for item in also:
+        text = str(item or "").strip()
+        if text and text not in values:
+            values.append(text)
+
     locks = load_locks(project_root, strict=True)
     lock = {
         "id": lock_id(subject, field),
         "subject": subject,
         "field": field,
         "value": value,
+        "values": values,
         "rationale": str(rationale or ""),
         "created_chapter": int(chapter or 0),
         "updated_at": datetime.now().isoformat(timespec="seconds"),
@@ -218,14 +248,15 @@ def detect_conflicts(
         lock = index.get((subject, field))
         if not lock:
             continue
-        locked_value = str(lock.get("value") or "").strip()
-        if new_value == locked_value:
+        allowed = lock_values(lock)
+        if new_value in allowed:
             continue
         conflicts.append({
             "lock_id": str(lock.get("id") or lock_id(subject, field)),
             "subject": subject,
             "field": field,
-            "locked_value": locked_value,
+            "locked_value": allowed[0] if allowed else "",
+            "allowed_values": allowed,
             "new_value": new_value,
             "event_type": str(event.get("event_type") or ""),
             "rationale": str(lock.get("rationale") or ""),
@@ -237,8 +268,13 @@ def format_conflicts(conflicts: List[Dict[str, Any]]) -> str:
     """给人看的一行摘要（CLI 与 commit 拒绝理由共用）。"""
     if not conflicts:
         return ""
+
+    def _allowed(item: Dict[str, Any]) -> str:
+        values = item.get("allowed_values") or [item.get("locked_value")]
+        return " 或 ".join(f"「{v}」" for v in values if v)
+
     parts = [
-        f"{c['subject']}.{c['field']}: 锁定「{c['locked_value']}」→ 事件「{c['new_value']}」"
+        f"{c['subject']}.{c['field']}: 允许 {_allowed(c)} → 事件「{c['new_value']}」"
         for c in conflicts[:5]
     ]
     suffix = f"（共 {len(conflicts)} 处，此处列前 5）" if len(conflicts) > 5 else ""

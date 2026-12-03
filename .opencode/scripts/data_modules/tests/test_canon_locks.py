@@ -33,6 +33,7 @@ from data_modules.canon_locks import (  # noqa: E402
     format_conflicts,
     load_locks,
     lock_id,
+    lock_values,
     locks_path,
     remove_lock,
 )
@@ -231,6 +232,64 @@ class TestBuildCommitIntegration:
         }]))
         assert payload["meta"]["status"] == "accepted"
         assert payload["canon_conflicts"] == []
+
+
+class TestAllowedValues:
+    """允许值集合：同一语义有多种写法时，只锁单一字符串会误拒其它写法。
+
+    真书验证的动机：`sun_bai.status` 的同一「死亡」有两种写法——
+    `已死亡`（第 35 章）与 `已死亡（遗体被发现于溪沟，确认死于能量刃）`（第 63 章）。
+    锁任何一种，另一种写法的新提交都会被拒。允许值集合锁的是
+    「只允许这些状态中的一种」，而不是「只允许这一个字符串」。
+    """
+
+    def test_also_values_are_allowed(self, tmp_path):
+        root = _project(tmp_path)
+        add_lock(root, "sun_bai", "status", "已死亡", also=["已死亡（遗体被发现于溪沟，确认死于能量刃）"])
+        events = [
+            {"event_type": "character_state_changed", "subject": "sun_bai",
+             "payload": {"field": "status", "new": "已死亡（遗体被发现于溪沟，确认死于能量刃）"}},
+        ]
+        assert detect_conflicts(load_locks(root), events) == []
+
+    def test_value_outside_allowed_set_still_rejected(self, tmp_path):
+        root = _project(tmp_path)
+        add_lock(root, "sun_bai", "status", "已死亡", also=["死亡"])
+        events = [
+            {"event_type": "character_state_changed", "subject": "sun_bai",
+             "payload": {"field": "status", "new": "存活"}},
+        ]
+        conflicts = detect_conflicts(load_locks(root), events)
+        assert len(conflicts) == 1
+        assert conflicts[0]["new_value"] == "存活"
+        assert set(conflicts[0]["allowed_values"]) == {"已死亡", "死亡"}
+
+    def test_legacy_single_value_lock_still_works(self, tmp_path):
+        """旧记录的兼容路径：只有 `value`、没有 `values`。"""
+        legacy = {"id": lock_id("a", "realm"), "subject": "a", "field": "realm", "value": "斗师"}
+        assert lock_values(legacy) == ["斗师"]
+        events = [
+            {"event_type": "character_state_changed", "subject": "a", "payload": {"field": "realm", "new": "斗师"}},
+            {"event_type": "character_state_changed", "subject": "a", "payload": {"field": "realm", "new": "斗灵"}},
+        ]
+        conflicts = detect_conflicts([legacy], events)
+        assert len(conflicts) == 1 and conflicts[0]["new_value"] == "斗灵"
+
+    def test_duplicates_are_collapsed(self, tmp_path):
+        root = _project(tmp_path)
+        add_lock(root, "a", "f", "x", also=["x", " y ", "y", ""])
+        lock = load_locks(root)[0]
+        assert lock["values"] == ["x", "y"]
+        assert lock["value"] == "x"
+
+    def test_format_shows_all_allowed_values(self):
+        conflicts = [{
+            "subject": "a", "field": "status", "locked_value": "已死亡",
+            "allowed_values": ["已死亡", "死亡"], "new_value": "存活",
+        }]
+        text = format_conflicts(conflicts)
+        assert "已死亡" in text and "死亡" in text and "存活" in text
+        assert " 或 " in text
 
 
 class TestCli:

@@ -175,13 +175,25 @@ def risk_of(field: str) -> str:
 def annotate_changes(
     rows: List[Dict[str, Any]],
     locks: List[Dict[str, Any]] | None = None,
+    *,
+    chapter: int | None = None,
 ) -> List[Dict[str, Any]]:
     """给每条变更标注 `risk`，并在与 canon lock 冲突时标 `locked_value`。
 
     `locked_value` 是**回溯审计**的关键：lock 通常是事后才钉的，历史章节里
     可能已经存在违反它的记录。写时拦截（`build_commit`）只能管以后，
     这个标注能回答"过去的章节里有没有已经违背作者硬约束的地方"。
+
+    **`chapter` 决定要不要比锁定章更早的行**：锁是在第 N 章立的，第 N 章之前的
+    中间状态（角色从「被伏击」到「战斗中」再到「死亡」）**不是违背，是剧情演进**。
+    传了 `chapter` 且它早于 `created_chapter` 时跳过标注——否则真书上一条
+    「第 63 章确认死亡」的锁会把前 34 章的每一次状态推进都标成违背。
     """
+    try:
+        from .canon_locks import lock_values
+    except ImportError:  # __main__ 直跑（observer_settler 同款双模式）
+        from canon_locks import lock_values
+
     by_key = {
         (str(lock.get("subject") or ""), str(lock.get("field") or "")): lock
         for lock in (locks or [])
@@ -193,9 +205,18 @@ def annotate_changes(
         item["risk"] = risk_of(str(item.get("field") or ""))
         lock = by_key.get((str(item.get("entity_id") or ""), str(item.get("field") or "")))
         if lock is not None:
-            locked = str(lock.get("value") or "").strip()
-            if locked and locked != str(item.get("new") or "").strip():
-                item["locked_value"] = lock.get("value")
+            # **必须按允许值集合判断**，不能只看 `lock["value"]`。真书验证：
+            # `sun_bai.status` 的锁允许 `已死亡` 与 `已死亡（遗体被发现于溪沟…）`
+            # 两种写法，只看单值会把第 63 章那种长写法误标成「违背锁定」。
+            allowed = lock_values(lock)
+            new_value = str(item.get("new") or "").strip()
+            locked_at = int(lock.get("created_chapter") or 0)
+            too_early = (
+                chapter is not None and locked_at and int(chapter) < locked_at
+            )
+            if allowed and new_value not in allowed and not too_early:
+                item["locked_value"] = allowed[0]
+                item["allowed_values"] = allowed
         annotated.append(item)
     return annotated
 
@@ -234,7 +255,9 @@ def audit_changes(
     start = max(1, newest - max(1, int(limit or 20)) + 1)
     merged: Dict[tuple, Dict[str, Any]] = {}
     for chapter in range(start, newest + 1):
-        rows = annotate_changes(collect_changes(load_commit(project_root, chapter)), locks)
+        rows = annotate_changes(
+            collect_changes(load_commit(project_root, chapter)), locks, chapter=chapter,
+        )
         for row in rows:
             if not (row.get("risk") == "high" or "locked_value" in row):
                 continue
@@ -275,7 +298,7 @@ def trace_changes(
     rows: List[Dict[str, Any]] = []
     for chapter in range(start, newest + 1):
         changes = annotate_changes(
-            collect_changes(load_commit(project_root, chapter)), locks,
+            collect_changes(load_commit(project_root, chapter)), locks, chapter=chapter,
         )
         for row in changes:
             if str(row.get("entity_id")) != str(entity) or str(row.get("field")) != str(field):
@@ -374,7 +397,7 @@ def list_lock_candidates(
     grouped: Dict[tuple, Dict[str, Any]] = {}
     for chapter in range(start, newest + 1):
         changes = annotate_changes(
-            collect_changes(load_commit(project_root, chapter)), locks,
+            collect_changes(load_commit(project_root, chapter)), locks, chapter=chapter,
         )
         for row in changes:
             entity = str(row.get("entity_id") or "")
@@ -493,9 +516,11 @@ def format_preview(report: Dict[str, Any]) -> str:
         lines.append("")
         lines.append("⚠️ 会因违背 canon lock 被拒章：")
         for row in report["lock_conflicts"]:
+            allowed = row.get("allowed_values") or [row.get("locked_value")]
+            allowed_text = " | ".join(f"「{item}」" for item in allowed if item)
             lines.append(
                 f"  {row['entity_id']}.{row['field']}: "
-                f"{_clip(row.get('new'))} ≠ 锁定值 {_clip(row['locked_value'])}"
+                f"「{_clip(row.get('new'))}」不在允许值 {allowed_text} 内"
             )
     highs = [row for row in report.get("changes") or [] if row.get("risk") == "high"]
     if highs:

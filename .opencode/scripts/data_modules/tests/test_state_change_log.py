@@ -543,6 +543,43 @@ class TestPreview:
         assert "高危变更" in text
 
 
+class TestLockAnnotationRespectsAllowedValues:
+    """`locked_value` 标注必须按**允许值集合**判断，且只管锁定之后的章节。
+
+    真书两条实测教训：
+
+    1. `sun_bai.status` 的锁允许 `已死亡` 与 `已死亡（遗体被发现于溪沟…）`
+       两种写法。只看 `lock["value"]` 会把后者误标成「违背锁定」。
+    2. 锁是第 63 章才钉的。若把第 31 章的「被列为伏击目标」也标成违背，
+       前 34 章的每一次状态推进都会被误伤——那是**剧情演进**，不是违背。
+    """
+
+    def test_value_inside_allowed_set_not_flagged(self):
+        rows = [{"entity_id": "a", "field": "status", "old": "存活",
+                 "new": "已死亡（遗体被发现于溪沟）"}]
+        locks = [{"id": "x", "subject": "a", "field": "status", "value": "已死亡",
+                  "values": ["已死亡", "已死亡（遗体被发现于溪沟）"], "created_chapter": 1}]
+        annotated = annotate_changes(rows, locks, chapter=5)
+        assert "locked_value" not in annotated[0]
+
+    def test_value_outside_allowed_set_is_flagged(self):
+        rows = [{"entity_id": "a", "field": "status", "old": "已死亡", "new": "存活"}]
+        locks = [{"id": "x", "subject": "a", "field": "status", "value": "已死亡",
+                  "values": ["已死亡"], "created_chapter": 1}]
+        annotated = annotate_changes(rows, locks, chapter=5)
+        assert annotated[0]["locked_value"] == "已死亡"
+        assert annotated[0]["allowed_values"] == ["已死亡"]
+
+    def test_chapters_before_lock_are_not_flagged(self):
+        """锁定章之前的中间状态是剧情演进，不是违背。"""
+        rows = [{"entity_id": "a", "field": "status", "old": "存活", "new": "被列为伏击目标"}]
+        locks = [{"id": "x", "subject": "a", "field": "status", "value": "已死亡",
+                  "values": ["已死亡"], "created_chapter": 63}]
+        assert "locked_value" not in annotate_changes(rows, locks, chapter=31)[0]
+        # 不传 chapter（如 preview 预演新提交）时按最严格判断
+        assert "locked_value" in annotate_changes(rows, locks)[0]
+
+
 class TestValueClipping:
     """终端输出截断，JSON 不截断。
 

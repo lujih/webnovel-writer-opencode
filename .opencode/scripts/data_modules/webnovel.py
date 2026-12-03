@@ -502,7 +502,7 @@ def _run_canon(args, project_root: str) -> int:
     那样一旦格式写错，`.story-system/canon_locks.json` 会进入"读不出→视为无锁"
     的降级路径，锁静默失效。
     """
-    from data_modules.canon_locks import add_lock, load_locks, remove_lock
+    from data_modules.canon_locks import add_lock, load_locks, lock_values, remove_lock
 
     action = getattr(args, "canon_action", None)
     root = Path(project_root)
@@ -510,11 +510,14 @@ def _run_canon(args, project_root: str) -> int:
     if action == "lock":
         lock = add_lock(
             root, args.subject, args.field, args.value,
+            also=getattr(args, "also", None) or (),
             rationale=getattr(args, "rationale", "") or "",
             chapter=int(getattr(args, "chapter", 0) or 0),
         )
         verb = "已锁定" if lock["created"] else "已更新"
-        print(f"{verb} {lock['subject']}.{lock['field']} = {lock['value']}  (id={lock['id']})")
+        allowed = lock_values(lock)
+        joined = " | ".join(allowed)
+        print(f"{verb} {lock['subject']}.{lock['field']} 允许：{joined}  (id={lock['id']})")
         return 0
 
     if action == "unlock":
@@ -529,7 +532,8 @@ def _run_canon(args, project_root: str) -> int:
             return 0
         for item in locks:
             rationale = f"  ← {item.get('rationale')}" if item.get("rationale") else ""
-            print(f"{item.get('id')}  {item['subject']}.{item['field']} = {item['value']}"
+            allowed = " | ".join(lock_values(item))
+            print(f"{item.get('id')}  {item['subject']}.{item['field']} 允许：{allowed}"
                   f"  (第 {item.get('created_chapter') or 0} 章){rationale}")
         return 0
 
@@ -812,6 +816,9 @@ def main() -> None:
     c_lock.add_argument("--subject", required=True, help="实体 id")
     c_lock.add_argument("--field", required=True, help="字段名，如 realm / state / location")
     c_lock.add_argument("--value", required=True, help="锁定的值（与事件新值做精确比较）")
+    c_lock.add_argument("--also", action="append", default=[],
+                        help="额外的允许取值（可重复）。同一语义有多种写法时用它——"
+                             "只锁单一字符串会把其它写法误判为冲突")
     c_lock.add_argument("--rationale", default="", help="为什么锁（写进冲突提示）")
     c_lock.add_argument("--chapter", type=int, default=0, help="在哪一章确立")
     c_unlock = p_canon_sub.add_parser("unlock", help="解除锁定（id 或 subject.field）")
