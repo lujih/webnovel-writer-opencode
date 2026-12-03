@@ -1,47 +1,22 @@
 {
-  "version": "v4.1.0",
+  "version": "v4.1.0-20261203.1619",
   "tag": "v4.1.0",
-  "updated": "2026-11-28T16:14:16Z",
+  "updated": "2026-12-03T16:19:00Z",
   "changelog": [
     {
-      "hash": "7634fd1",
-      "type": "fix(manifest)",
-      "message": "fix(manifest): Windows \u4e2d\u6587\u8def\u5f84\u4e0b gen_manifest \u5d29\u6e83 + \u6e05\u5355\u968f dist \u91cd\u5efa\u5237\u65b0"
-    },
-    {
-      "hash": "70c62aa",
-      "type": "chore",
-      "message": "chore: \u6027\u80fd\u57fa\u7ebf + py3.11 \u5b88\u536b + \u4ed3\u5e93\u536b\u751f + \u6587\u6863"
-    },
-    {
-      "hash": "c32790d",
-      "type": "feat(dashboard)",
-      "message": "feat(dashboard): \u53d8\u66f4\u5ba1\u8ba1\u9875 + \u8bb0\u5fc6\u5206\u5c42\u5361 + \u9519\u8bef\u5206\u7c7b\u5206\u5e03"
-    },
-    {
-      "hash": "6808b4e",
-      "type": "feat(context)",
-      "message": "feat(context): \u5173\u7cfb\u9a71\u52a8\u4e0a\u4e0b\u6587 + \u5206\u5c42\u8bb0\u5fc6\u7684\u7ed3\u6784\u5316\u51fa\u53e3"
-    },
-    {
-      "hash": "d9cccc0",
+      "hash": "7826d7d",
       "type": "feat(consistency)",
-      "message": "feat(consistency): canon locks + \u53d8\u66f4\u5ba1\u8ba1 + \u5355\u7ae0\u6295\u5f71\u91cd\u8dd1"
+      "message": "feat(consistency): canon lock \u652f\u6301\u5141\u8bb8\u503c\u96c6\u5408\uff08--also\uff09"
     },
     {
-      "hash": "e5591fc",
-      "type": "feat(review)",
-      "message": "feat(review): \u9519\u8bef\u5206\u7c7b\u6cd5 + \u5206\u7c7b\u8ba1\u6570\u843d\u5e93"
+      "hash": "1a78ee3",
+      "type": "docs",
+      "message": "docs: canon lock \u7684\u9002\u7528\u8fb9\u754c\uff08\u771f\u6570\u636e\u7ed3\u8bba\uff1a\u56db\u4e2a\u5019\u9009\u90fd\u9501\u4e0d\u4e86\uff09"
     },
     {
-      "hash": "a7196e3",
+      "hash": "1ef9062",
       "type": "chore",
-      "message": "chore: release v4.0.0 [skip ci]"
-    },
-    {
-      "hash": "4d6772e",
-      "type": "chore",
-      "message": "chore: update manifest to v3.1.2-20261125.1654 [skip ci]"
+      "message": "chore: release v4.1.0 [skip ci]"
     }
   ],
   "files": {
@@ -746,8 +721,8 @@
       "size": 19559
     },
     ".opencode/scripts/data_modules/canon_locks.py": {
-      "sha256": "1e8b80bd5f80aee66c7b7cbe347b8f78c65c313b2ee5fdd9b281ccad968ac22e",
-      "size": 9391
+      "sha256": "888f393b5c493b7c25be2bd961ae350cd3e0aa56392094eda4ddf13bf203f727",
+      "size": 10892
     },
     ".opencode/scripts/data_modules/chapter_commit_schema.py": {
       "sha256": "d6e36ff413c0602218d63e6e307f9e121c62c85168492ef57aa12770f18958cc",
@@ -998,8 +973,8 @@
       "size": 50459
     },
     ".opencode/scripts/data_modules/state_change_log.py": {
-      "sha256": "9aa9a8f0469324cbcf4411b370a797e7e96ed9edb7acf0000a82cb4f7fa6673c",
-      "size": 30185
+      "sha256": "0971f7c417a255901c2d7a7d45c3e8bf31bd29e484978db0261ff4923acd12f1",
+      "size": 31623
     },
     ".opencode/scripts/data_modules/state_manager.py": {
       "sha256": "70b74a57dd82361f6225702cd63d72dfbaddf938fbf8caaf03dadbb1e643e34e",
@@ -1102,8 +1077,8 @@
       "size": 5898
     },
     ".opencode/scripts/data_modules/tests/test_canon_locks.py": {
-      "sha256": "3fadb5bd62c30c5f48689bef155898463d27a515eef24c6190959ceee52150b2",
-      "size": 11362
+      "sha256": "fd73dec5608b00db4295fc56148bf7e74bfbf205769a1a8cd9233ac597836252",
+      "size": 14350
     },
     ".opencode/scripts/data_modules/tests/test_ced_integration.py": {
       "sha256": "089dad6fba462c3ad6c92ce5545e564d7979000df5ed9202f384eb29f62ecc7f",
@@ -1686,8 +1661,8 @@
       "size": 4988
     },
     ".opencode/scripts/data_modules/tests/test_state_change_log.py": {
-      "sha256": "d5c49070eeec3c9f768a6dd0ea3079b1fceabc2d5866690210e616bfd61cb258",
-      "size": 28131
+      "sha256": "f99a798844624c8e99d67406d8d6a1769d86ad30fb7c0fba483ed124b8bce1f8",
+      "size": 30318
     },
     ".opencode/scripts/data_modules/tests/test_state_corruption_fail_closed.py": {
       "sha256": "e9b098e3d3c8ab2d72153e3d9fc89225404fd3ca77b853fcffd3d21d52ea9394",
@@ -1818,8 +1793,8 @@
       "size": 9978
     },
     ".opencode/scripts/data_modules/webnovel.py": {
-      "sha256": "d2ca54431327d640f5a96ee4c235e9a114cb0e7d2548bd8733448e12335faf90",
-      "size": 50085
+      "sha256": "5b07fb9120d9fb2a500c1e665ff641c7d7321d90a1cd6fc40507aeb2747045d0",
+      "size": 50539
     },
     ".opencode/scripts/data_modules/workflow_checkpoint.py": {
       "sha256": "d4313980a6478f29b9acf12fcfd8ec1f706ddf9c21f42e4400660f034e2128ef",
