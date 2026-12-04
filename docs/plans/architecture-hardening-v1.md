@@ -375,7 +375,7 @@ if (mirror) { rmSync(agents); rmSync(claude); }          // AGENTS==CLAUDE 时�
 | 5 | P1-1A 证据化 pass | ✅ **完成**（commit `feat(review)`） | 给了证据但不是正文子串 -> medium；完全没给 -> low（旧契约无该字段）；11 例新测试 |
 | 6 | P2-1 拆 context_manager | ✅ **完成**（commit `refactor(context)`） | 1106 -> 858 行；17 个 `_load_*` 进 `context_sources.py`（472 行）；2930 例**零改动**全绿 |
 | 7 | P1-1B/C 多采样 + 盲评 | ✅ **完成（裁到可验证部分）**（commit `feat(review)`） | `review_samples` 默认 1；`compute_review_divergence` / `merge_review_samples` 纯函数 12 例 + config 6 例 |
-| 8 | P2-2 snapshot 文档 | ⬜ 待做 | — |
+| 8 | P2-2 snapshot 文档 | ✅ **完成**（commit `docs`） | 阈值（>5s / >200 章 / unknown_events 非空）+ 快照设计规格（含 schema_version / events_consumed / 保留策略） |
 
 ### 阶段 1 落地笔记
 
@@ -450,3 +450,12 @@ if (mirror) { rmSync(agents); rmSync(claude); }          // AGENTS==CLAUDE 时�
 2. **不做 `review_divergence` 落库**。目前没有"多次采样"的调用入口——skill 侧仍是单次调用。加一列却没人写，正是本项目反复出现的「算了但没人用」。等真正接入 N 次调用时再加，届时也有真实数据可验。
 
 **顺带修**：`_env_int` 首次插入时被放到了 `@dataclass` 与 `class` 之间（`s.index("class DataModulesConfig")` 命中了被装饰的类定义行），导致 `AttributeError: 'function' object has no attribute '__mro__'`——`@dataclass` 被应用到了 helper 函数上。移到装饰器之前后正常。**教训**：往装饰器密集的模块插入顶层函数，锚点要选装饰器之前的位置，别选 `class` 行。
+
+### 阶段 8 落地笔记
+
+`docs/guides/consistency-and-audit.md` 新增「`ssot rebuild` 何时需要 snapshot」：
+
+- **阈值**：单次 rebuild > 5 秒 / 事件对应章节 > 200 / `_unknown_events` 持续非空。三个信号各自对应不同的痛点（耐心边界、规模外推、回放可靠性）。
+- **设计规格现在就定**：`.story-system/snapshots/<seq>.snapshot.json`，字段含 `schema_version`（必填，随事件版本演进）、`stream_id`、`events_consumed`（恢复锚点，不许"猜"）、`created_at`、`state`、`projections`。
+- **保留策略**写在规格里**：只留每 stream 最新一份 + 最近 N 份。"从不删旧快照"是文献里点名的反模式。
+- **不实现**：58 章是秒级；过早引入会带来「快照与事件不一致」的竞态（快照在事件落盘之后、并发症之前生成，可能被读到半应用状态），比"回放慢"更难排查。
