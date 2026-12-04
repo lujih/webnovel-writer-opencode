@@ -1,22 +1,22 @@
 {
-  "version": "v4.6.0",
+  "version": "v4.6.0-20261204.1629",
   "tag": "v4.6.0",
-  "updated": "2026-12-04T16:25:22Z",
+  "updated": "2026-12-04T16:29:41Z",
   "changelog": [
     {
-      "hash": "f074599",
-      "type": "feat(review)",
-      "message": "feat(review): \u591a\u91c7\u6837\u8bc4\u5ba1\u7684\u5206\u6b67\u5ea6\u4e0e\u591a\u6570\u5408\u5e76\uff08\u9ed8\u8ba4\u5173\u95ed N=1\uff09"
+      "hash": "9900b37",
+      "type": "docs(review)",
+      "message": "docs(review): \u8865\u76f2\u8bc4\u8981\u6c42\u2014\u2014\u8bc4\u5ba1\u53ea\u770b\u6b63\u6587\u4e0e\u5408\u540c\uff0c\u4e0d\u53c2\u8003\u4f1a\u8bdd\u5386\u53f2"
     },
     {
-      "hash": "d21b0a5",
-      "type": "chore",
-      "message": "chore: release v4.5.1 [skip ci]"
+      "hash": "e39dbad",
+      "type": "docs",
+      "message": "docs: snapshot \u9608\u503c\u4e0e\u8bbe\u8ba1\u89c4\u683c\uff088/8 \u6536\u5c3e\uff09"
     },
     {
-      "hash": "6339051",
+      "hash": "21cecb9",
       "type": "chore",
-      "message": "chore: update manifest to v4.5.0-20261204.1616 [skip ci]"
+      "message": "chore: release v4.6.0 [skip ci]"
     }
   ],
   "files": {
@@ -49,8 +49,8 @@
       "size": 3619
     },
     ".opencode/agents/reviewer.md": {
-      "sha256": "3e16adf3dba753adf8292316568ed82f64386f15d73de568fc8e0d2f7a939285",
-      "size": 8234
+      "sha256": "b029739f776bc0816b756b525ec4a322cd94ce9050fd731e912e3aad098f26bc",
+      "size": 8500
     },
     ".opencode/commands/wn-changes.md": {
       "sha256": "07ad9081a2169d428b5119209fe3a0c64c0041e3ea5209038b3b0a676f09afca",
