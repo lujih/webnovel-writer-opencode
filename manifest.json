@@ -1,22 +1,17 @@
 {
-  "version": "v4.4.0",
+  "version": "v4.4.0-20261204.1549",
   "tag": "v4.4.0",
-  "updated": "2026-12-04T15:44:41Z",
+  "updated": "2026-12-04T15:49:06Z",
   "changelog": [
     {
-      "hash": "1dcff7a",
-      "type": "feat(ssot)",
-      "message": "feat(ssot): verify \u6f02\u79fb\u65b9\u5411\u5316\u2014\u2014\u533a\u5206\u300c\u6295\u5f71\u843d\u540e\u300d\u4e0e\u300c\u4e8b\u4ef6\u7f3a\u5931\u300d"
+      "hash": "c2ea49e",
+      "type": "fix(index)",
+      "message": "fix(index): INSERT OR REPLACE \u6539 UPSERT\u2014\u2014created_at \u4e0d\u518d\u88ab\u91cd\u8dd1\u7be1\u6539"
     },
     {
-      "hash": "9876d3c",
+      "hash": "b71ad19",
       "type": "chore",
-      "message": "chore: release v4.3.0 [skip ci]"
-    },
-    {
-      "hash": "57122b9",
-      "type": "chore",
-      "message": "chore: update manifest to v4.2.0-20261204.1531 [skip ci]"
+      "message": "chore: release v4.4.0 [skip ci]"
     }
   ],
   "files": {
@@ -821,8 +816,8 @@
       "size": 4763
     },
     ".opencode/scripts/data_modules/index_chapter_mixin.py": {
-      "sha256": "a75abae8261ee44ebdf7e3e31ae0266581faf1802fccb67e7debb0684242f9d3",
-      "size": 10592
+      "sha256": "05e35cbbb754bc0bc811d91608b0da0a589baad3e47a9b851b59dacd277b7d8a",
+      "size": 11250
     },
     ".opencode/scripts/data_modules/index_debt_mixin.py": {
       "sha256": "c9574705fe353e9ae8de2a2c42bd993063d308ea5099aa2a9815885417dba651",
@@ -845,8 +840,8 @@
       "size": 16019
     },
     ".opencode/scripts/data_modules/index_reading_mixin.py": {
-      "sha256": "996b0b8eaa242e4847696e7b6332fe9008c49dd7c2a21c9ca2b2c3ed9368ef5e",
-      "size": 17714
+      "sha256": "b5e30b9b2a78c7d24216b2fdfab142d6130d28e8e4d99f3b04c0dc1f57f44a73",
+      "size": 18303
     },
     ".opencode/scripts/data_modules/knowledge_query.py": {
       "sha256": "cb530504a2bc129453777d56a3b13af2e01fefdfb86148dacac66d48636f2d31",
@@ -1367,6 +1362,10 @@
     ".opencode/scripts/data_modules/tests/test_index_debt_mixin.py": {
       "sha256": "701342a26f127a56dda5658c0e8b9a511e7379c0ab5c119f149da61ec42d87a6",
       "size": 7193
+    },
+    ".opencode/scripts/data_modules/tests/test_index_upsert_preserves_created_at.py": {
+      "sha256": "56967fa6911490bca7f6dd22a7368230bcfcaec276b6dc82f28711ab9c824a22",
+      "size": 5040
     },
     ".opencode/scripts/data_modules/tests/test_init_project_pruning.py": {
       "sha256": "4abb45e8e4030c07727e72b763efcad5a4932cdbf406f029fd86a6f39d7555e7",
