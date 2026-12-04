@@ -1,22 +1,17 @@
 {
-  "version": "v4.6.2",
+  "version": "v4.6.2-20261204.1657",
   "tag": "v4.6.2",
-  "updated": "2026-12-04T16:41:55Z",
+  "updated": "2026-12-04T16:57:57Z",
   "changelog": [
     {
-      "hash": "eb81394",
-      "type": "fix",
-      "message": "fix: \u6536\u5c3e\u4e24\u5904\u4f1a\u9759\u9ed8\u635f\u574f\u7684\u8def\u5f84\u2014\u2014\u5269\u4f59 OR REPLACE \u4e0e uninstall \u5b88\u536b"
+      "hash": "d7dd28d",
+      "type": "fix(cli)",
+      "message": "fix(cli): \u76f4\u8dd1\u811a\u672c\u542f\u7528 UTF-8 stdio + GBK \u5b89\u5168\u56de\u5f52\u6d4b\u8bd5"
     },
     {
-      "hash": "528542f",
+      "hash": "2520286",
       "type": "chore",
-      "message": "chore: release v4.6.1 [skip ci]"
-    },
-    {
-      "hash": "1320e1c",
-      "type": "chore",
-      "message": "chore: update manifest to v4.6.0-20261204.1631 [skip ci]"
+      "message": "chore: release v4.6.2 [skip ci]"
     }
   ],
   "files": {
@@ -717,8 +712,8 @@
       "size": 22025
     },
     ".opencode/scripts/data_modules/artifact_validator.py": {
-      "sha256": "d62b9dd33a5a5664b695c482ca440b2d686a9f44dba2cdc4c1e850c73504389f",
-      "size": 19559
+      "sha256": "c5c5535ac82554f410a5c2a8fe59ecc2c0b0d248d5ddb1141ab374461f535ee3",
+      "size": 19928
     },
     ".opencode/scripts/data_modules/canon_locks.py": {
       "sha256": "888f393b5c493b7c25be2bd961ae350cd3e0aa56392094eda4ddf13bf203f727",
@@ -737,8 +732,8 @@
       "size": 8126
     },
     ".opencode/scripts/data_modules/chapter_rename.py": {
-      "sha256": "b9321bf6bfbc71f3c6e33a06cdb2e88f53958d6e92950c7fcb0dc8b60003b0d3",
-      "size": 7080
+      "sha256": "9d46bbf8e49c56f4232c197dbff785015269c435325c467871eda93214996481",
+      "size": 7449
     },
     ".opencode/scripts/data_modules/cli_args.py": {
       "sha256": "8f64d2734f4d08e6f70a311ff18db8f3513cbd19c07283e9f9f364350f3e50f2",
@@ -777,8 +772,8 @@
       "size": 6724
     },
     ".opencode/scripts/data_modules/doctor.py": {
-      "sha256": "546b5cc8851b72143ebf7d1114161b8091d086fb7e20ceaac811a89388877ae6",
-      "size": 12198
+      "sha256": "6e7870bc14d69d7e1f3a93841e6f4c8aad2ad16c533cfdcc58f60055c20a77e3",
+      "size": 12567
     },
     ".opencode/scripts/data_modules/effectiveness_stats.py": {
       "sha256": "cc3ea33db4abf2928a03dd7c1f7c3fd818f9756840f227002587793ed341f0b8",
@@ -901,12 +896,12 @@
       "size": 848
     },
     ".opencode/scripts/data_modules/migrate_agents_v2_permissions.py": {
-      "sha256": "ade61fc46dec6bf57b42279e3ae406352efe51730e5a97fdce9546549ca8a52f",
-      "size": 11260
+      "sha256": "4a62b6cb0b8521504797d016ceb3f73101baa6e88a484c2eb4de7d53090fe5de",
+      "size": 11629
     },
     ".opencode/scripts/data_modules/migrate_state_to_sqlite.py": {
-      "sha256": "1434de71612db3f06004a4fe1b4665248448d4db912d6a9c2f68f56b0d7df4ba",
-      "size": 13119
+      "sha256": "2d2ee921cb90e86d7636a1e1f54ac2de25140479b6f18c79e33ae8c7ccf67d0a",
+      "size": 13488
     },
     ".opencode/scripts/data_modules/narrative_forecast.py": {
       "sha256": "7bef46d28bb5a8675823ed1aab14a184cfc16d953c66febbe8b772939d81cd5a",
@@ -1029,8 +1024,8 @@
       "size": 28580
     },
     ".opencode/scripts/data_modules/structural_checker.py": {
-      "sha256": "b1aa3ad3f42c7d39375528d36e39b39fa9a9c9d296c5b29db19302a23f331bd8",
-      "size": 13444
+      "sha256": "239e7ad761ebc877b06181b3b4c72d2990be32e390892e99ad489b108356e505",
+      "size": 13813
     },
     ".opencode/scripts/data_modules/style_sampler.py": {
       "sha256": "62d6b5fa19dc05cb6249c1bffe3f43abb365a277a9e07b77ed0fcb79858f6899",
@@ -1041,8 +1036,8 @@
       "size": 1268
     },
     ".opencode/scripts/data_modules/sync_agents_md.py": {
-      "sha256": "0086d92453f9287fd306fabbd5bda9766d402a3853444d440d562b087c6a673b",
-      "size": 2467
+      "sha256": "7e18cd321e84bb125c190e7b770b241bd6e9c7c7247b502d6e5458904a7d30aa",
+      "size": 2836
     },
     ".opencode/scripts/data_modules/tests/__init__.py": {
       "sha256": "08d31b368433e32064a1722eb913c3077ec3a1d4337f635e614ead839a479bc4",
@@ -1129,8 +1124,8 @@
       "size": 5287
     },
     ".opencode/scripts/data_modules/tests/test_chapter_rename.py": {
-      "sha256": "289b6843e665d0988c85a4059141a7dfe05c9662d74e3309bdba23864fd99b30",
-      "size": 9045
+      "sha256": "28fa5847ce5d41a3ce750abf6764e9e163c5c1a4ae0a322acc6b1b63988befd1",
+      "size": 9403
     },
     ".opencode/scripts/data_modules/tests/test_chapter_status.py": {
       "sha256": "df2499adceb695a0f41ff6b6fc50d392738ab8d7f8727a76721731b50f627b2f",
@@ -1155,6 +1150,10 @@
     ".opencode/scripts/data_modules/tests/test_cli_exit_codes.py": {
       "sha256": "f5617e433bd974d67a84d6831449fa24694309893428146c3ff2af899f8b96a1",
       "size": 4230
+    },
+    ".opencode/scripts/data_modules/tests/test_cli_gbk_safety.py": {
+      "sha256": "5e8b485d6d12920bb8b8610530430fa382417ff937b5ff4dbdd992c0581e8520",
+      "size": 4038
     },
     ".opencode/scripts/data_modules/tests/test_commit_artifacts.py": {
       "sha256": "a940825f46f6989444fb860cefdb36dba39ff271652f8015806f3427aeb3bd26",
@@ -1909,12 +1908,12 @@
       "size": 12466
     },
     ".opencode/scripts/gen_manifest.py": {
-      "sha256": "d218b3af5ed7074fce943b382dcf75d9aa52203342b859727bfd9b4dc8d7e000",
-      "size": 8714
+      "sha256": "334b9a58f36ab29da9866cbc6b2164a50f2bd8529c3fcb82db8328801c6066e6",
+      "size": 9083
     },
     ".opencode/scripts/idempotency_probe.py": {
-      "sha256": "5fd1382a50b5eddbe74a4439b4c68ec52612124da8ae9df963084bf5c7c937d7",
-      "size": 3914
+      "sha256": "d22572bf01c8d6da1373662c026c92f61279cb2b6e21373cf554027663d808ae",
+      "size": 4283
     },
     ".opencode/scripts/init_project.py": {
       "sha256": "188da218eda424e09182204c38ff6419136f5709bb650f4ccd3fff6df58f7a63",
@@ -1933,8 +1932,8 @@
       "size": 4454
     },
     ".opencode/scripts/publisher/__init__.py": {
-      "sha256": "cf475a9a0c30bb792e300564cce982f8ccf8d292abd9f49bff6ffa4a60663436",
-      "size": 28375
+      "sha256": "6b02f73c47b325c6fa9b24de90c809f148f2f4c2839d89e358110233ebcf5d1c",
+      "size": 28744
     },
     ".opencode/scripts/publisher/adapters/__init__.py": {
       "sha256": "ff2b669c9c9c247bcc723b53e62a4eb5b37d0f9a18671e066bf7751d2c617a0a",
