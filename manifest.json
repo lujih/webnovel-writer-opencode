@@ -1,7 +1,7 @@
 {
-  "version": "v4.4.1-20261204.1606",
-  "tag": "v4.4.1",
-  "updated": "2026-12-04T16:06:44Z",
+  "version": "v4.5.0",
+  "tag": "v4.5.0",
+  "updated": "2026-12-04T16:07:03Z",
   "changelog": [
     {
       "hash": "242d54d",
@@ -12,6 +12,21 @@
       "hash": "85c0d13",
       "type": "chore",
       "message": "chore: update manifest to v4.4.1-20261204.1557 [skip ci]"
+    },
+    {
+      "hash": "c0f5404",
+      "type": "test(projections)",
+      "message": "test(projections): \u5e42\u7b49\u65ad\u8a00\u6269\u5230\u5168\u90e8\u4ea7\u7269 + \u4fee AUTOINCREMENT \u5e8f\u5217\u6f02\u79fb"
+    },
+    {
+      "hash": "7b18233",
+      "type": "chore",
+      "message": "chore: release v4.4.1 [skip ci]"
+    },
+    {
+      "hash": "d9d6d7f",
+      "type": "chore",
+      "message": "chore: update manifest to v4.4.0-20261204.1549 [skip ci]"
     }
   ],
   "files": {
