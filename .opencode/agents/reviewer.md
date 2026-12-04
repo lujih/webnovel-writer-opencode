@@ -148,7 +148,7 @@ permissions:
 {
   "chapter": 0,
   "dimension_results": {
-    "setting": {"status": "pass", "issues": []},
+    "setting": {"status": "pass", "evidence": "原文逐字片段（支持「通过」的那句话，不得概括）", "issues": []},
     "timeline": {"status": "pass", "issues": []},
     "continuity": {"status": "pass", "issues": []},
     "character": {"status": "pass", "issues": []},
@@ -191,6 +191,7 @@ permissions:
 ### 7.2 证据必须可定位
 
 - `evidence` 逐字复制正文中的冲突片段，不改写、不概括；否则下游无法核验，等于没有证据。
+- **维度结论为 `pass` 时也要给 `evidence`**：附一句能支撑「通过」的正文原文。下游会校验它是否为正文子串——概括或改写会被判为「证据与正文不符」并降级为 medium。
 - 能确定位置时给 `evidence_start` / `evidence_end`（字符偏移，左闭右开）；**两者必须同时给且 start ≤ end**，只给一半会被整对清空。
 - 外部基准的位置统计（ConStory-Bench RQ5）显示：事实首次出现多在全文 15–30%，而矛盾集中在 40–60%。**不要把注意力只放在开头**——中后段和跨段回指是重灾区。
 

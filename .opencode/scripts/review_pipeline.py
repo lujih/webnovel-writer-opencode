@@ -159,6 +159,22 @@ def _count_chapter_words_for(project_root: Path, chapter: int) -> int:
         return 0
 
 
+def _chapter_text_for_audit(project_root: Path, chapter: int) -> str:
+    """读章节正文供「pass 证据」校验；读不到返回空串（审计会跳过）。"""
+    if chapter <= 0:
+        return ""
+    try:
+        from chapter_paths import find_chapter_file
+
+        chapter_file = find_chapter_file(Path(project_root), int(chapter))
+        if chapter_file is None or not chapter_file.is_file():
+            return ""
+        return chapter_file.read_text(encoding="utf-8")
+    except (OSError, ValueError, ImportError) as exc:
+        logger.warning("无法读取第 %s 章正文以校验审查证据: %s", chapter, exc)
+        return ""
+
+
 def _resolve_report_path(project_root: Path, report_file: str) -> Path:
     root = project_root.expanduser().resolve()
     report_path = Path(report_file).expanduser()
@@ -357,6 +373,22 @@ def build_review_artifacts(
         )
 
     result = parse_review_output(chapter=chapter, raw=raw)
+
+    # 证据化 pass：维度声称「通过」时必须有可核验的正文片段。
+    # 只对**给了** evidence 的维度做严格判定（不是正文子串 -> medium）；
+    # 完全没给的记 low，不阻断——reviewer.md 的旧契约里 pass 维度没有
+    # evidence 字段，一刀切会让存量输出全变噪音。
+    from data_modules.review_schema import audit_pass_evidence
+
+    audit = audit_pass_evidence(
+        result, raw, _chapter_text_for_audit(project_root, chapter),
+    )
+    if audit["unsupported"] or audit["missing"]:
+        logger.info(
+            "review pass 证据审计（chapter %s）：verified=%s unsupported=%s missing=%s",
+            chapter, audit["verified"], audit["unsupported"], audit["missing"],
+        )
+
     return _assemble_artifacts(
         self_project_root=project_root,
         chapter=chapter,

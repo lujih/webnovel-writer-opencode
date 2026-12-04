@@ -455,7 +455,125 @@ def _shape_issue(chapter: int, detail: str) -> ReviewResult:
     )
 
 
+#: reviewer 输出的六个维度 key（`reviewer.md` 的 JSON 契约）。
+DIMENSION_KEYS = ("setting", "timeline", "continuity", "character", "logic", "rules")
+
+#: 表示「该维度通过」的状态值。
+PASS_STATUSES = frozenset({"pass", "passed", "通过", "ok"})
+
+#: 合成项的 description 前缀——用于下游识别「这是证据审计产生的，不是模型报的」。
+PASS_EVIDENCE_PREFIX = "维度声称通过但"
+
+
+def _dimension_entries(raw: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
+    """取六个维度的对象。兼容 `raw["dimensions"]` 与顶层六个 key 两种形状。"""
+    if not isinstance(raw, dict):
+        return {}
+    container = raw.get("dimensions")
+    if isinstance(container, dict):
+        return {k: v for k, v in container.items() if isinstance(v, dict)}
+    return {k: raw[k] for k in DIMENSION_KEYS if isinstance(raw.get(k), dict)}
+
+
+def _is_pass(status: Any) -> bool:
+    return str(status or "").strip().lower() in PASS_STATUSES
+
+
+def _contains_evidence(chapter_text: str, evidence: str) -> bool:
+    """证据是否为正文**原文**子串。
+
+    去所有空白后比较：reviewer 常把换行/缩进重排，但那不算"改写"。
+    去空白后仍不匹配，才说明它概括或编造了引文。
+    """
+    needle = "".join(str(evidence or "").split())
+    haystack = "".join(str(chapter_text or "").split())
+    if not needle or not haystack:
+        return False
+    return needle in haystack
+
+
+def audit_pass_evidence(
+    result: "ReviewResult",
+    raw: Dict[str, Any],
+    chapter_text: str,
+    *,
+    require_evidence: bool = False,
+) -> Dict[str, List[str]]:
+    """校验「声称 pass 的维度」是否给出了站得住的证据，并合成对应 issue。
+
+    ## 为什么需要
+
+    `reviewer.md` 早就写着「每个维度必须先运行脚本取实际数值再给 pass，禁止凭感觉
+    PASS」，但**代码从不校验**——pass 是完全免费的。文献层面这也是 LLM-as-judge 的
+    已知弱点：自偏好与"过度通过"不会因为多跑几次就消失
+    （When LLMs Agree, Are They Right? / Rating Roulette）。
+
+    ## 判据
+
+    - **给了 evidence 但不是正文原文子串** → 合成 `medium` issue。
+      编造/概括引文比不给证据更糟：它看起来有据，却无法核验。
+    - **完全没给 evidence** → 默认合成 `low`（提示，不阻断）；`require_evidence=True`
+      时升为 `medium`。
+      默认宽松是因为 `reviewer.md` 的旧契约里 pass 维度没有 `evidence` 字段——
+      一刀切降级会让存量输出全部变噪音。契约更新后再打开开关。
+
+    ## 返回
+
+    `{"verified": [...], "unsupported": [...], "missing": [...], "ignored": [...]}`
+    供调用方记录；`skipped=True` 表示没有正文或没有维度信息，未做任何判断。
+    """
+    stats: Dict[str, List[str]] = {"verified": [], "unsupported": [], "missing": [], "ignored": []}
+    if not chapter_text or result is None or getattr(result, "unparseable", False):
+        return stats
+
+    entries = _dimension_entries(raw)
+    if not entries:
+        return stats
+
+    for name, entry in entries.items():
+        if not _is_pass(entry.get("status")):
+            continue
+        evidence = str(entry.get("evidence") or "").strip()
+        if not evidence:
+            stats["missing"].append(name)
+            severity = "medium" if require_evidence else "low"
+            result.issues.append(ReviewIssue(
+                severity=severity,
+                category="other",
+                location=str(name),
+                description=(
+                    f"{PASS_EVIDENCE_PREFIX}未给出原文证据（维度 {name}）——"
+                    "「通过」需要可核验的正文片段，否则无法与「没看」区分"
+                ),
+                evidence="",
+                fix_hint="在该维度的结论里附 evidence（逐字引用正文片段）",
+            ))
+            continue
+        if _contains_evidence(chapter_text, evidence):
+            stats["verified"].append(name)
+            continue
+        stats["unsupported"].append(name)
+        result.issues.append(ReviewIssue(
+            severity="medium",
+            category="other",
+            location=str(name),
+            description=(
+                f"{PASS_EVIDENCE_PREFIX}证据与正文不符（维度 {name}）——"
+                "引文须逐字来自正文，不得概括或改写"
+            ),
+            evidence=evidence[:200],
+            fix_hint="重新核对原文后给出逐字引用，或改为报告问题",
+        ))
+    return stats
+
+
+
 def parse_review_output(chapter: int, raw: Dict[str, Any]) -> ReviewResult:
+    """把 reviewer 的原始 JSON 归一成 ReviewResult。
+
+    形状异常（顶层非对象 / issues 非数组 / 元素非对象）一律 fail-closed，
+    合成 critical 阻断项——「无法判断有没有问题」不等于「没有问题」。
+    """
     if not isinstance(raw, dict):
         return _shape_issue(chapter, f"顶层载荷为 {type(raw).__name__}，预期为对象")
 

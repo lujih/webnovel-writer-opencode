@@ -372,7 +372,7 @@ if (mirror) { rmSync(agents); rmSync(claude); }          // AGENTS==CLAUDE 时�
 | 2 | P0-2 verify 方向化 | ✅ **完成**（commit `feat(ssot)`） | 每条漂移带 `direction`/`action`/`action_hint`；`verify --json` 输出结构化列表；2906 → **2914** 例全绿 |
 | 3 | P1-3 `created_at` 不被篡改 | ✅ **完成**（commit `fix(index)`） | 根因是 `INSERT OR REPLACE`（= DELETE+INSERT）；改 UPSERT 后真书两次 retry 的 `created_at` 均为 `2026-05-07 14:34:56` 不变 |
 | 4 | P1-2 幂等测试扩面 | ✅ **完成**（commit `test(projections)`） | 全部产物归一化后一致；过程中修掉 `AUTOINCREMENT` 序列漂移，并确认 SQLite 只能比逻辑内容 |
-| 5 | P1-1A 证据化 pass | ⬜ 待做 | — |
+| 5 | P1-1A 证据化 pass | ✅ **完成**（commit `feat(review)`） | 给了证据但不是正文子串 -> medium；完全没给 -> low（旧契约无该字段）；11 例新测试 |
 | 6 | P2-1 拆 context_manager | ⬜ 待做 | 17 个 `_load_*` 已清点 |
 | 7 | P1-1B/C 多采样 + 盲评 | ⬜ 待做 | 前提已修正：当前是**单次** reviewer |
 | 8 | P2-2 snapshot 文档 | ⬜ 待做 | — |
@@ -409,3 +409,15 @@ if (mirror) { rmSync(agents); rmSync(claude); }          // AGENTS==CLAUDE 时�
 1. **`story_events` 的 `AUTOINCREMENT` 会推进序列**：`INSERT OR IGNORE` 虽然忽略冲突行，但 SQLite 在冲突前已分配 rowid，`sqlite_sequence` 递增 → 同一事件集重跑一次，`index.db` 字节就变。改为 `id INTEGER PRIMARY KEY`（事件由 `event_id` UNIQUE 标识，rowid 复用无害）。
 2. **SQLite 不能比字节**：pytest 环境的 journal 模式与裸脚本不同，同一数据会产生不同页布局。判据改为对 `.db` 用 `iterdump()` 的逻辑哈希，对文本文件用归一化字节哈希。
 3. **`chapters.created_at` 不豁免归一化**：它按语义首次写入后不该变，由 `test_index_upsert_preserves_created_at` 单独钉住；归一化掉它就看不出篡改。
+
+### 阶段 5 落地笔记
+
+- `review_schema.audit_pass_evidence(result, raw, chapter_text, require_evidence=False)`：遍历 `raw` 的六个维度，对 `status == pass` 的维度校验 `evidence`。
+- **判据分成两档，故意不对称**：
+  - 给了 evidence 但不是正文子串 -> 合成 **medium**（编造/概括的引文比没有证据更糟：看起来有据、却无法核验）；
+  - 完全没给 -> 合成 **low**（`require_evidence=True` 时升 medium）。默认宽松的原因：`reviewer.md` 的旧契约里 pass 维度**没有** `evidence` 字段，一刀切降级会让存量输出全变噪音。
+- 子串比较**去掉所有空白**后做——reviewer 常重排换行缩进，那不算改写。
+- `reviewer.md` 契约已更新：维度结构加 `evidence`，并写明「概括或改写会被判为证据不符并降级」。
+- `review_pipeline.build_review_artifacts` 在 `parse_review_output` 之后调用，正文由 `chapter_paths.find_chapter_file` 读取；读不到就跳过审计（不误判）。
+
+**踩坑**：用 `edit` 替换 `def parse_review_output(...)` 那一行时，把新代码块连同「残缺的同名 def 行」一起塞了进去，随后删掉残缺行——结果 `parse_review_output` 的函数体失去了 def 行，成了上一个函数的续体。18 个测试在**收集阶段**报 `ImportError: cannot import name 'parse_review_output'`。靠 `python -c "from ... import ..."` 立刻抓到并补回。**教训：用 edit 插入函数时，old_string 不要选「def 行」这类结构边界，选空行或注释更安全。**
