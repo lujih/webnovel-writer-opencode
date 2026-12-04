@@ -160,3 +160,25 @@ python .opencode/scripts/benchmarks/benchmark_core.py --quick  # 冒烟
 判定阈值（同机、同数据）：中位数涨幅 **< 20%** 视为噪声；**20%–2×** 检查是否引入多余 IO；**> 2×** 视为退化。
 
 完整数字与三条读解见 `.tmp/analysis/BASELINE.md`。**不要**把耗时写进 pytest 断言——共享 runner 上的绝对耗时没有意义。
+
+## 多采样评审（默认关闭）
+
+单次 LLM 评审的评分稳定性很差，而「多次采样结果一致」**也不等于正确**——错误答案同样能高度一致。所以本项目不把多次结果平均成一个分数，而是保留**分歧本身**：
+
+```bash
+# 开启 3 次采样（审查成本 ×3）
+WEBNOVEL_REVIEW_SAMPLES=3 python .opencode/scripts/webnovel.py review-pipeline ...
+```
+
+| 函数 | 作用 |
+|---|---|
+| `compute_review_divergence(samples)` | 各严重度的票数分布、问题条数区间、**阻断票是否分歧** |
+| `merge_review_samples(samples)` | 只保留**多数样本都报了的** issue（N=3 → 需 2 票） |
+
+判据说明：
+
+- `N=1` 时两者都退化为「原样返回」，行为与未开启完全一致；
+- 任一采样解析失败 → 合并结果仍标 `unparseable`（fail-closed，不因为别次成功就抹掉「有过一次看不懂」）；
+- `declared_blocking_count` 取各采样最大值（沿用「无法判断按有问题的方向」）。
+
+**什么时候值得开**：同一章反复出现「这次说没问题、下次说有问题」。日常单次即可——3 次采样的收益是让分歧可见，不是让判断变准。

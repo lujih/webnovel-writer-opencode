@@ -120,6 +120,21 @@ def _default_context_template_weights_dynamic() -> dict[str, dict[str, dict[str,
     }
 
 
+def _env_int(name: str, default: int) -> int:
+    """读正整数环境变量；缺失/非法/<=0 一律回落默认值（不抛异常）。
+
+    环境变量是配置的逃生口，不该因为写错一个值让整个 CLI 启动失败。
+    """
+    raw = os.getenv(name)
+    if raw is None or not str(raw).strip():
+        return default
+    try:
+        value = int(str(raw).strip())
+    except ValueError:
+        return default
+    return value if value >= 1 else default
+
+
 @dataclass
 class DataModulesConfig:
     """数据模块配置"""
@@ -273,6 +288,13 @@ class DataModulesConfig:
     # 同样以 len() 计），中文里二者近似线性。此前权重只做 `>0` 门控，
     # 对 payload 体积零影响 —— 「token 预算」是装饰。
     context_section_char_budget: int = 24000
+    # 多采样评审：同一章调用 reviewer 的次数。**默认 1 = 现状不变**。
+    # 开启后（>=2）由 skill 侧并行调用 N 次，再用
+    # `review_schema.merge_review_samples()` 做多数合并、
+    # `compute_review_divergence()` 记录分歧度。
+    # 为什么默认关闭：审查成本随 N 线性上升，而"多采样轻度一致"并不等于
+    # 正确（When LLMs Agree, Are They Right?）——是否值得由作者判断。
+    review_samples: int = field(default_factory=lambda: _env_int("WEBNOVEL_REVIEW_SAMPLES", 1))
     context_genre_profile_fallback: str = "shuangwen"
     context_writing_guidance_enabled: bool = True
     context_writing_guidance_max_items: int = 6

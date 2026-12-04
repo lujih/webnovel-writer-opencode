@@ -374,7 +374,7 @@ if (mirror) { rmSync(agents); rmSync(claude); }          // AGENTS==CLAUDE 时�
 | 4 | P1-2 幂等测试扩面 | ✅ **完成**（commit `test(projections)`） | 全部产物归一化后一致；过程中修掉 `AUTOINCREMENT` 序列漂移，并确认 SQLite 只能比逻辑内容 |
 | 5 | P1-1A 证据化 pass | ✅ **完成**（commit `feat(review)`） | 给了证据但不是正文子串 -> medium；完全没给 -> low（旧契约无该字段）；11 例新测试 |
 | 6 | P2-1 拆 context_manager | ✅ **完成**（commit `refactor(context)`） | 1106 -> 858 行；17 个 `_load_*` 进 `context_sources.py`（472 行）；2930 例**零改动**全绿 |
-| 7 | P1-1B/C 多采样 + 盲评 | ⬜ 待做 | 前提已修正：当前是**单次** reviewer |
+| 7 | P1-1B/C 多采样 + 盲评 | ✅ **完成（裁到可验证部分）**（commit `feat(review)`） | `review_samples` 默认 1；`compute_review_divergence` / `merge_review_samples` 纯函数 12 例 + config 6 例 |
 | 8 | P2-2 snapshot 文档 | ⬜ 待做 | — |
 
 ### 阶段 1 落地笔记
@@ -436,3 +436,17 @@ if (mirror) { rmSync(agents); rmSync(claude); }          // AGENTS==CLAUDE 时�
 **教训**：搬移方法时必须连**它依赖的模块级符号**一起搬（logger、异常类、常量），否则「正常路径」照常工作、「降级/错误路径」静默坏掉——而后者恰好只有少数专门的测试覆盖。这也解释了为什么这类重构必须由**既有用例零改动**来守：它们就是唯一会喊疼的地方。
 
 - `StateUnreadableError` 在 `context_manager.py` 保留 re-export，既有 `from data_modules.context_manager import StateUnreadableError` 不受影响。
+
+### 阶段 7 落地笔记（有裁剪，说明在下面）
+
+- 新增 `review_schema.compute_review_divergence(samples)`：各严重度票数分布、问题条数区间、**阻断票是否分歧**、解析成功票。**不给平均值**——平均会把不确定性藏起来。
+- 新增 `review_schema.merge_review_samples(samples)`：只保留多数样本都报了的 issue（N=3 → 需 2 票；同一采样内的重复只计一票）。任一采样 `unparseable` → 合并结果仍标 `unparseable`；`declared_blocking_count` 取最大值。
+- `config.review_samples`（默认 1，可用 `WEBNOVEL_REVIEW_SAMPLES` 覆盖；非法/<=0 回落 1）。N=1 时两个函数都退化为「原样返回」，行为与改动前一致。
+- 文档：`docs/guides/consistency-and-audit.md` 新增「多采样评审」一节，写明「什么时候值得开」。
+
+**两处裁剪，理由是「无法验证的东西不做」**：
+
+1. **不做盲评的自动化**。盲评是 prompt 层的事（`reviewer.md` 里不出现会话历史），改了也无法量化收益（没有 A/B 基线）。已在文档写明其动机，但不假装它是"已实现的能力"。
+2. **不做 `review_divergence` 落库**。目前没有"多次采样"的调用入口——skill 侧仍是单次调用。加一列却没人写，正是本项目反复出现的「算了但没人用」。等真正接入 N 次调用时再加，届时也有真实数据可验。
+
+**顺带修**：`_env_int` 首次插入时被放到了 `@dataclass` 与 `class` 之间（`s.index("class DataModulesConfig")` 命中了被装饰的类定义行），导致 `AttributeError: 'function' object has no attribute '__mro__'`——`@dataclass` 被应用到了 helper 函数上。移到装饰器之前后正常。**教训**：往装饰器密集的模块插入顶层函数，锚点要选装饰器之前的位置，别选 `class` 行。

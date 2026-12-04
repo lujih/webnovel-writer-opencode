@@ -568,6 +568,114 @@ def audit_pass_evidence(
 
 
 
+#: 不比较 description：同一问题在不同采样里措辞必然有差异，
+#: 按描述全等匹配等于永不聚合。
+def _issue_key(issue: "ReviewIssue") -> tuple:
+    return (
+        str(issue.severity or "").strip().lower(),
+        str(issue.error_type or "").strip() or str(issue.category or "").strip(),
+        str(issue.location or "").strip(),
+        str(issue.description or "").strip()[:20],
+    )
+
+
+def compute_review_divergence(samples: List["ReviewResult"]) -> Dict[str, Any]:
+    """多次采样的**分歧度**。
+
+    ## 为什么需要
+
+    单次 LLM 评审的评分稳定性很差（Rating Roulette: Self-Inconsistency in
+    LLM-As-A-Judge Frameworks），而「多次采样的轻度一致」也不等于正确
+    （When LLMs Agree, Are They Right?）。所以不要把多次结果**平均**成
+    一个看似更稳的数——那只是把不确定性藏起来。
+
+    这里保留的是**分歧本身**：各严重度的票数分布、问题条数区间、阻断票数。
+    分歧大本身就是可操作信号（该人工看一眼），而不是需要被消除的噪声。
+
+    `N=1` 时返回的样本数就是 1，不给任何「稳定」的假象。
+    """
+    usable = [s for s in (samples or []) if isinstance(s, ReviewResult)]
+    if not usable:
+        return {"samples": 0}
+
+    severity_votes: Dict[str, List[int]] = {level: [] for level in SEVERITY_WEIGHTS}
+    counts: List[int] = []
+    blocking_votes: List[int] = []
+    for sample in usable:
+        counts_in_sample = sample.severity_counts
+        for level in severity_votes:
+            severity_votes[level].append(int(counts_in_sample.get(level, 0)))
+        counts.append(sample.issues_count)
+        blocking_votes.append(int(sample.blocking_count))
+
+    spread = max(counts) - min(counts) if counts else 0
+    return {
+        "samples": len(usable),
+        "issue_counts": counts,
+        "issue_count_range": [min(counts), max(counts)] if counts else [0, 0],
+        "issue_count_spread": spread,
+        # 各严重度在每次采样里的计数——直接给出分布，不给平均值
+        "severity_votes": severity_votes,
+        "blocking_votes": blocking_votes,
+        # 有采样报了阻断、另一些没报，就是最需要人看的分歧
+        "blocking_disagreement": len(set(blocking_votes)) > 1,
+        "parseable_votes": [0 if s.unparseable else 1 for s in usable],
+    }
+
+
+def merge_review_samples(
+    samples: List["ReviewResult"],
+    *,
+    min_agreement: int | None = None,
+) -> "ReviewResult":
+    """把多次采样合并成一份结果：**只保留多数样本都报了的 issue**。
+
+    ## 为什么不做平均分
+
+    把 N 次结果平均成一个分数会制造「更稳」的假象（见
+    `compute_review_divergence` 的说明）。合并 issue 列表则不同：它回答的是
+    「哪些问题**反复被指出**」——重复出现的更可能是真问题。
+
+    ## 规则
+
+    - `min_agreement` 默认 `len(samples) // 2 + 1`（N=3 → 2 票）；N=1 时就是 1 票，
+      行为与单次完全一致；
+    - 任一采样 `unparseable` → 整体仍标 unparseable（fail-closed，不能因为
+      另几次解析成功就把「有过一次看不懂」抹掉）；
+    - `declared_blocking_count` 取各采样最大值（沿用「无法判断按有问题的方向」的取向）。
+    """
+    usable = [s for s in (samples or []) if isinstance(s, ReviewResult)]
+    if not usable:
+        return ReviewResult(chapter=0)
+    if len(usable) == 1:
+        return usable[0]
+
+    need = min_agreement if min_agreement is not None else (len(usable) // 2 + 1)
+    need = max(1, min(int(need), len(usable)))
+
+    votes: Dict[tuple, int] = {}
+    first_seen: Dict[tuple, "ReviewIssue"] = {}
+    for sample in usable:
+        seen_in_sample = set()
+        for issue in sample.issues:
+            key = _issue_key(issue)
+            if key in seen_in_sample:      # 同一样本内的重复不重复计票
+                continue
+            seen_in_sample.add(key)
+            votes[key] = votes.get(key, 0) + 1
+            first_seen.setdefault(key, issue)
+
+    kept = [first_seen[key] for key, count in votes.items() if count >= need]
+    merged = ReviewResult(
+        chapter=usable[0].chapter,
+        issues=kept,
+        summary=usable[0].summary,
+        unparseable=any(s.unparseable for s in usable),
+        declared_blocking_count=max((s.declared_blocking_count for s in usable), default=0),
+    )
+    return merged
+
+
 def parse_review_output(chapter: int, raw: Dict[str, Any]) -> ReviewResult:
     """把 reviewer 的原始 JSON 归一成 ReviewResult。
 
