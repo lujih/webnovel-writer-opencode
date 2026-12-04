@@ -373,7 +373,7 @@ if (mirror) { rmSync(agents); rmSync(claude); }          // AGENTS==CLAUDE 时�
 | 3 | P1-3 `created_at` 不被篡改 | ✅ **完成**（commit `fix(index)`） | 根因是 `INSERT OR REPLACE`（= DELETE+INSERT）；改 UPSERT 后真书两次 retry 的 `created_at` 均为 `2026-05-07 14:34:56` 不变 |
 | 4 | P1-2 幂等测试扩面 | ✅ **完成**（commit `test(projections)`） | 全部产物归一化后一致；过程中修掉 `AUTOINCREMENT` 序列漂移，并确认 SQLite 只能比逻辑内容 |
 | 5 | P1-1A 证据化 pass | ✅ **完成**（commit `feat(review)`） | 给了证据但不是正文子串 -> medium；完全没给 -> low（旧契约无该字段）；11 例新测试 |
-| 6 | P2-1 拆 context_manager | ⬜ 待做 | 17 个 `_load_*` 已清点 |
+| 6 | P2-1 拆 context_manager | ✅ **完成**（commit `refactor(context)`） | 1106 -> 858 行；17 个 `_load_*` 进 `context_sources.py`（472 行）；2930 例**零改动**全绿 |
 | 7 | P1-1B/C 多采样 + 盲评 | ⬜ 待做 | 前提已修正：当前是**单次** reviewer |
 | 8 | P2-2 snapshot 文档 | ⬜ 待做 | — |
 
@@ -421,3 +421,18 @@ if (mirror) { rmSync(agents); rmSync(claude); }          // AGENTS==CLAUDE 时�
 - `review_pipeline.build_review_artifacts` 在 `parse_review_output` 之后调用，正文由 `chapter_paths.find_chapter_file` 读取；读不到就跳过审计（不误判）。
 
 **踩坑**：用 `edit` 替换 `def parse_review_output(...)` 那一行时，把新代码块连同「残缺的同名 def 行」一起塞了进去，随后删掉残缺行——结果 `parse_review_output` 的函数体失去了 def 行，成了上一个函数的续体。18 个测试在**收集阶段**报 `ImportError: cannot import name 'parse_review_output'`。靠 `python -c "from ... import ..."` 立刻抓到并补回。**教训：用 edit 插入函数时，old_string 不要选「def 行」这类结构边界，选空行或注释更安全。**
+
+### 阶段 6 落地笔记
+
+- 拆法：17 个 `_load_*` 抽成 `ContextSourcesMixin`，`ContextManager(ContextSourcesMixin)`。方法仍通过 `self` 访问 `config` / `index_manager`，**公开签名与调用点零改动**——原计划里"先 extract 不改行为"就是这么落地的。
+- `context_manager.py` 1106 → **858 行**；`context_sources.py` **472 行**（含复制过来的 import 块与 `logger`）。
+- **硬门槛达成**：2930 例**零修改**全绿。
+
+**两次被降级路径抓到**（同一类问题的两个实例）：
+
+1. 第一版漏了 `logger = logging.getLogger(__name__)`（我只复制到它之前）→ `test_index_error_degrades_without_raising` 红：`NameError: name 'logger' is not defined`。
+2. 第二版漏了 `StateUnreadableError`（它定义在 class 之前，不在方法块里）→ `test_context_manager_state_loading` 两条红：损坏路径变成 `NameError`。
+
+**教训**：搬移方法时必须连**它依赖的模块级符号**一起搬（logger、异常类、常量），否则「正常路径」照常工作、「降级/错误路径」静默坏掉——而后者恰好只有少数专门的测试覆盖。这也解释了为什么这类重构必须由**既有用例零改动**来守：它们就是唯一会喊疼的地方。
+
+- `StateUnreadableError` 在 `context_manager.py` 保留 re-export，既有 `from data_modules.context_manager import StateUnreadableError` 不受影响。

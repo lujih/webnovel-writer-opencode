@@ -30,7 +30,7 @@ flowchart TB
 
     subgraph EXEC["执行层 · Python"]
         CLI["webnovel.py 统一入口<br/>44 顶层命令 / 70 add_parser"]
-        MOD["data_modules/ · 80 模块<br/>六层流水线（见 §2）"]
+        MOD["data_modules/ · 81 模块<br/>六层流水线（见 §2）"]
     end
 
     subgraph DATA["数据层 · 每本书独立"]
@@ -394,7 +394,7 @@ flowchart LR
 
 | 维度 | 数值 |
 |---|---|
-| `data_modules/` 模块 | **80**（+ `__init__`） |
+| `data_modules/` 模块 | **81**（+ `__init__`） |
 | 最大模块 | `index_manager.py` 1290 行、`context_manager.py` 1106 行、`ssot_enforcer.py` 967 行、`webnovel.py` 943 行 |
 | 后端用例 | **2888**（186 个测试文件，4 skipped） |
 | 前端用例 | **155**（9 个文件，12 个页面） |
