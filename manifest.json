@@ -1,7 +1,7 @@
 {
-  "version": "v4.2.0-20261204.1531",
-  "tag": "v4.2.0",
-  "updated": "2026-12-04T15:31:52Z",
+  "version": "v4.3.0",
+  "tag": "v4.3.0",
+  "updated": "2026-12-04T15:32:19Z",
   "changelog": [
     {
       "hash": "920b7d5",
@@ -12,6 +12,31 @@
       "hash": "3358f2c",
       "type": "chore",
       "message": "chore: update manifest to v4.2.0-20261204.1519 [skip ci]"
+    },
+    {
+      "hash": "4ea1324",
+      "type": "docs",
+      "message": "docs: \u67b6\u6784\u52a0\u56fa\u8ba1\u5212 v1\uff08\u542b\u5e42\u7b49\u5b9e\u6d4b\u4e0e\u81ea\u68c0\u4fee\u6b63\uff09"
+    },
+    {
+      "hash": "2166a08",
+      "type": "chore",
+      "message": "chore: update manifest to v4.2.0-20261204.1455 [skip ci]"
+    },
+    {
+      "hash": "ad992bf",
+      "type": "docs",
+      "message": "docs: \u67b6\u6784\u56fe\uff08SVG \u81ea\u7ed8 + 6 \u5f20 Mermaid \u5206\u5c42\u62c6\u89e3\uff09"
+    },
+    {
+      "hash": "950157f",
+      "type": "chore",
+      "message": "chore: release v4.2.0 [skip ci]"
+    },
+    {
+      "hash": "88e6216",
+      "type": "chore",
+      "message": "chore: update manifest to v4.1.0-20261203.1619 [skip ci]"
     }
   ],
   "files": {
