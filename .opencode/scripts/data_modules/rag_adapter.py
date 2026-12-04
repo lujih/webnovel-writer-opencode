@@ -441,9 +441,20 @@ class RAGAdapter:
                 embedding_bytes = self._serialize_embedding(embedding)
 
                 cursor.execute("""
-                    INSERT OR REPLACE INTO vectors
+                    -- UPSERT 而不是 REPLACE：REPLACE 会让 created_at
+                    -- （列默认 CURRENT_TIMESTAMP）在每次重新嵌入时被重置，
+                    -- 且会清空本次未列出的列。改用 ON CONFLICT 只更新业务列。
+                    INSERT INTO vectors
                     (chunk_id, chapter, scene_index, content, embedding, parent_chunk_id, chunk_type, source_file)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(chunk_id) DO UPDATE SET
+                        chapter = excluded.chapter,
+                        scene_index = excluded.scene_index,
+                        content = excluded.content,
+                        embedding = excluded.embedding,
+                        parent_chunk_id = excluded.parent_chunk_id,
+                        chunk_type = excluded.chunk_type,
+                        source_file = excluded.source_file
                 """, (
                     chunk_id,
                     chunk["chapter"],

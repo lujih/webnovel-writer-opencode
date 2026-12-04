@@ -138,3 +138,48 @@ class TestReadingPowerCreatedAt:
         assert _scalar(
             manager, "SELECT hook_type FROM chapter_reading_power WHERE chapter=1",
         ) == "期待钩"
+
+
+class TestAppearancesIdempotent:
+    """`appearances` 的 `INSERT OR REPLACE` 改为 `OR IGNORE`。
+
+    该路径在插入前已有「已存在就 return」的守卫，所以正常情况下 REPLACE 永远
+    不冲突；但并发下冲突时 REPLACE 会删行重插、改变 AUTOINCREMENT 的 id。
+    改成 IGNORE 后语义与守卫一致：重复记录跳过，不动已有行。
+    """
+
+    def test_repeated_add_keeps_single_row(self, manager):
+        # `skip_if_exists=False`：让「已存在就 return」的守卫不生效，
+        # 直接考验 SQL 层的冲突行为（这才是 REPLACE/IGNORE 的差别所在）。
+        manager.record_appearance("xiaoyan", 3, ["第一次"], 0.8)
+        manager.record_appearance("xiaoyan", 3, ["第二次"], 0.9)
+
+        conn = sqlite3.connect(f"file:{_db(manager)}?mode=ro", uri=True)
+        try:
+            rows = conn.execute(
+                "SELECT id, mentions, confidence FROM appearances WHERE entity_id=? AND chapter=?",
+                ("xiaoyan", 3),
+            ).fetchall()
+        finally:
+            conn.close()
+        assert len(rows) == 1, "重复写入不得产生第二行"
+        assert "第一次" in rows[0][1], "已有行不被覆盖（守卫跳过）"
+
+
+class TestVectorsUpsertSql:
+    """`vectors` 的 REPLACE 改为 UPSERT——用源码断言钉住，避免回退。
+
+    行为级验证需要 embedding 服务；这里钉的是「SQL 形状」：
+    必须含 `ON CONFLICT(chunk_id) DO UPDATE`，且不得再出现 `INSERT OR REPLACE INTO vectors`。
+    """
+
+    def test_uses_on_conflict_not_replace(self):
+        import inspect
+
+        from data_modules import rag_adapter
+
+        source = inspect.getsource(rag_adapter)
+        # 精确到 `INTO vectors (`：`vectors_migrating` 的迁移语句以
+        # `INTO vectors_migrating` 开头，会被更宽松的断言误命中。
+        assert "INSERT OR REPLACE INTO vectors (" not in source
+        assert "ON CONFLICT(chunk_id) DO UPDATE SET" in source

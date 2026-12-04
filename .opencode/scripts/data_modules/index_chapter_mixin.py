@@ -175,7 +175,9 @@ class IndexChapterMixin:
 
             cursor.execute(
                 """
-                INSERT OR REPLACE INTO appearances
+                -- OR IGNORE 而不是 OR REPLACE：上面已有「已存在就 return」的守卫，
+                -- REPLACE 在并发冲突时会删行重插、改变 AUTOINCREMENT 的 id。
+                INSERT OR IGNORE INTO appearances
                 (entity_id, chapter, mentions, confidence)
                 VALUES (?, ?, ?, ?)
             """,

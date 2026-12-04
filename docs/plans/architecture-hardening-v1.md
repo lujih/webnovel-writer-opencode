@@ -459,3 +459,27 @@ if (mirror) { rmSync(agents); rmSync(claude); }          // AGENTS==CLAUDE 时�
 - **设计规格现在就定**：`.story-system/snapshots/<seq>.snapshot.json`，字段含 `schema_version`（必填，随事件版本演进）、`stream_id`、`events_consumed`（恢复锚点，不许"猜"）、`created_at`、`state`、`projections`。
 - **保留策略**写在规格里**：只留每 stream 最新一份 + 最近 N 份。"从不删旧快照"是文献里点名的反模式。
 - **不实现**：58 章是秒级；过早引入会带来「快照与事件不一致」的竞态（快照在事件落盘之后、并发症之前生成，可能被读到半应用状态），比"回放慢"更难排查。
+
+## 十二、遗留项收尾（8 项完成后）
+
+计划外补做两件「会静默损坏数据或工作副本」的事：
+
+### 12.1 剩余三处 `INSERT OR REPLACE`
+
+| 表 | 处置 | 理由 |
+|---|---|---|
+| `appearances` | `OR REPLACE` -> `OR IGNORE` | 插入前已有「已存在就 return」的守卫，所以正常情况下 REPLACE 永不冲突；但并发下冲突时 REPLACE 会删行重插、改变 `AUTOINCREMENT` 的 id |
+| `vectors` | `OR REPLACE` -> `ON CONFLICT(chunk_id) DO UPDATE SET` | 同 `chapters`：REPLACE 会重置 `created_at` 并清空本次未列出的列 |
+| `vectors_migrating` | **不改** | 一次性表重建迁移（新表为空、拷列不含 `created_at`），`OR REPLACE` 不会冲突 |
+
+测试：`test_index_upsert_preserves_created_at` 加 2 例（appearances 行为测试 + vectors 的 SQL 源码断言——行为级验证需要 embedding 服务）。
+
+### 12.2 `uninstall()` 的源码仓库守卫
+
+`uninstall()` 无条件删 `cwd/.opencode/`，AGENTS==CLAUDE 时连两份说明一起删。在**本包源码仓库根**跑一次，工具链本身就被删掉。
+
+- 新增 `isSourceCheckout(cwd)`：检查 `.npm-package/package.json`（源码布局）与根 `package.json`，name 精确等于 `@cszx/webnovel-writer-opencode` 时判为源码仓库，`uninstall` 直接中止。
+- **初版判据错了**：只查 `cwd/package.json`，而源码仓库的 package.json 在 `.npm-package/` 下——真实仓库里恒返回 false。被 `test_detects_real_source_checkout` 当场抓到，改为候选列表。
+- 测试 7 例（真实仓库 true / 书项目 false / 缺文件 false / 坏 JSON false / 根 package.json 也可识别 / 守卫在 `rmSync(dest` 之前 / 函数已导出）。
+
+**没有跑真正的 `uninstall()`**：`confirm()` 在非 TTY 下默认取消，跑了也验不到守卫，反而要冒误删风险。
