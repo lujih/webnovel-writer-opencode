@@ -1,22 +1,17 @@
 {
-  "version": "v4.4.1",
+  "version": "v4.4.1-20261204.1557",
   "tag": "v4.4.1",
-  "updated": "2026-12-04T15:49:22Z",
+  "updated": "2026-12-04T15:57:53Z",
   "changelog": [
     {
-      "hash": "c2ea49e",
-      "type": "fix(index)",
-      "message": "fix(index): INSERT OR REPLACE \u6539 UPSERT\u2014\u2014created_at \u4e0d\u518d\u88ab\u91cd\u8dd1\u7be1\u6539"
+      "hash": "c0f5404",
+      "type": "test(projections)",
+      "message": "test(projections): \u5e42\u7b49\u65ad\u8a00\u6269\u5230\u5168\u90e8\u4ea7\u7269 + \u4fee AUTOINCREMENT \u5e8f\u5217\u6f02\u79fb"
     },
     {
-      "hash": "b71ad19",
+      "hash": "7b18233",
       "type": "chore",
-      "message": "chore: release v4.4.0 [skip ci]"
-    },
-    {
-      "hash": "9ff3987",
-      "type": "chore",
-      "message": "chore: update manifest to v4.4.0-20261204.1544 [skip ci]"
+      "message": "chore: release v4.4.1 [skip ci]"
     }
   ],
   "files": {
@@ -793,8 +788,8 @@
       "size": 12044
     },
     ".opencode/scripts/data_modules/event_log_store.py": {
-      "sha256": "243c1d505f5c0b00985c24df6cef106905b15d7b32aad934d415a4027a8cdbb3",
-      "size": 10061
+      "sha256": "b8fcb0d93d2333d7114705849c349b9e3d10b2eb30c8b360cf82b5a1ccb8f05f",
+      "size": 10409
     },
     ".opencode/scripts/data_modules/event_projection_router.py": {
       "sha256": "5b4adeb99c5e44e16922cad13a3054e71e625a820f5c06e1e8ce7150d611746b",
@@ -943,6 +938,10 @@
     ".opencode/scripts/data_modules/projection_log.py": {
       "sha256": "691529ce7c517b16c999201690fcab2d96e07eb068b4b0882bfde13b9dc5d912",
       "size": 10973
+    },
+    ".opencode/scripts/data_modules/projection_snapshot.py": {
+      "sha256": "b9cc9da2d60ae772e91943f8791a7e7f7407a3bc696006adab8ee1210b4e7767",
+      "size": 4854
     },
     ".opencode/scripts/data_modules/query_router.py": {
       "sha256": "dd507f4c92f707f0226ed8f8b05f5d108705cd3490775ad0eac43dd9b732be7c",
@@ -1525,8 +1524,8 @@
       "size": 6178
     },
     ".opencode/scripts/data_modules/tests/test_projection_retry.py": {
-      "sha256": "700643d483e5b387ee2b4a1b44068550cab6d549fe8f1f0e358218b7ca67b249",
-      "size": 6393
+      "sha256": "473fc0ce70655d54d055f7fe3934cb2590f75d017209dc9ab598bfbf9cd6c039",
+      "size": 7919
     },
     ".opencode/scripts/data_modules/tests/test_projection_run_log.py": {
       "sha256": "9e96a8b24915e313135121cda7e4fc34b0f11237535e227b183507c9e0176071",
@@ -1893,8 +1892,8 @@
       "size": 8714
     },
     ".opencode/scripts/idempotency_probe.py": {
-      "sha256": "a18226cb91d031388c911672d94ea91ee1638208265792d432a316f4841f9653",
-      "size": 5045
+      "sha256": "5fd1382a50b5eddbe74a4439b4c68ec52612124da8ae9df963084bf5c7c937d7",
+      "size": 3914
     },
     ".opencode/scripts/init_project.py": {
       "sha256": "188da218eda424e09182204c38ff6419136f5709bb650f4ccd3fff6df58f7a63",
