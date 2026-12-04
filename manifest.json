@@ -1,22 +1,17 @@
 {
-  "version": "v4.6.0-20261204.1629",
+  "version": "v4.6.0-20261204.1631",
   "tag": "v4.6.0",
-  "updated": "2026-12-04T16:29:41Z",
+  "updated": "2026-12-04T16:31:57Z",
   "changelog": [
     {
-      "hash": "9900b37",
-      "type": "docs(review)",
-      "message": "docs(review): \u8865\u76f2\u8bc4\u8981\u6c42\u2014\u2014\u8bc4\u5ba1\u53ea\u770b\u6b63\u6587\u4e0e\u5408\u540c\uff0c\u4e0d\u53c2\u8003\u4f1a\u8bdd\u5386\u53f2"
+      "hash": "1bc8593",
+      "type": "fix(review)",
+      "message": "fix(review): \u76f2\u8bc4\u8bf4\u660e\u79fb\u5230\u6587\u4ef6\u672b\u5c3e\u2014\u2014\u4e2d\u95f4\u63d2\u5165\u4f1a\u649e\u884c\u53f7\u951a\u70b9"
     },
     {
-      "hash": "e39dbad",
-      "type": "docs",
-      "message": "docs: snapshot \u9608\u503c\u4e0e\u8bbe\u8ba1\u89c4\u683c\uff088/8 \u6536\u5c3e\uff09"
-    },
-    {
-      "hash": "21cecb9",
+      "hash": "b0bace2",
       "type": "chore",
-      "message": "chore: release v4.6.0 [skip ci]"
+      "message": "chore: update manifest to v4.6.0-20261204.1629 [skip ci]"
     }
   ],
   "files": {
@@ -49,7 +44,7 @@
       "size": 3619
     },
     ".opencode/agents/reviewer.md": {
-      "sha256": "b029739f776bc0816b756b525ec4a322cd94ce9050fd731e912e3aad098f26bc",
+      "sha256": "580fb7f3d0649ba1bab7777d7520978a47320aabbf385ccd20019a03aa0be867",
       "size": 8500
     },
     ".opencode/commands/wn-changes.md": {
