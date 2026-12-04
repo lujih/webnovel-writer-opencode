@@ -1,32 +1,17 @@
 {
-  "version": "v4.5.0",
+  "version": "v4.5.0-20261204.1616",
   "tag": "v4.5.0",
-  "updated": "2026-12-04T16:07:03Z",
+  "updated": "2026-12-04T16:16:14Z",
   "changelog": [
     {
-      "hash": "242d54d",
-      "type": "feat(review)",
-      "message": "feat(review): \u8bc1\u636e\u5316 pass\u2014\u2014\u7ef4\u5ea6\u58f0\u79f0\u901a\u8fc7\u9700\u6b63\u6587\u539f\u6587\u7247\u6bb5"
+      "hash": "33aa1cc",
+      "type": "refactor(context)",
+      "message": "refactor(context): \u62c6\u51fa ContextSourcesMixin\u2014\u2014context_manager 1106 -> 858 \u884c"
     },
     {
-      "hash": "85c0d13",
+      "hash": "3ecd2de",
       "type": "chore",
-      "message": "chore: update manifest to v4.4.1-20261204.1557 [skip ci]"
-    },
-    {
-      "hash": "c0f5404",
-      "type": "test(projections)",
-      "message": "test(projections): \u5e42\u7b49\u65ad\u8a00\u6269\u5230\u5168\u90e8\u4ea7\u7269 + \u4fee AUTOINCREMENT \u5e8f\u5217\u6f02\u79fb"
-    },
-    {
-      "hash": "7b18233",
-      "type": "chore",
-      "message": "chore: release v4.4.1 [skip ci]"
-    },
-    {
-      "hash": "d9d6d7f",
-      "type": "chore",
-      "message": "chore: update manifest to v4.4.0-20261204.1549 [skip ci]"
+      "message": "chore: release v4.5.0 [skip ci]"
     }
   ],
   "files": {
@@ -767,12 +752,16 @@
       "size": 16202
     },
     ".opencode/scripts/data_modules/context_manager.py": {
-      "sha256": "4ebbc7da593f351ec5556f43cfa1f784a33867e40a2e50a84e1b90e65caac32d",
-      "size": 55320
+      "sha256": "8c2ad5cac651880664cdb59b719fb716fdf71a851a5fbe6d893f7f70a95bd0fd",
+      "size": 36652
     },
     ".opencode/scripts/data_modules/context_ranker.py": {
       "sha256": "0de21e6fa2c94c9df7de88732662223577a1b9d33c14d65cf4110abe298283cd",
       "size": 8458
+    },
+    ".opencode/scripts/data_modules/context_sources.py": {
+      "sha256": "264315b7c0c23832e2e2a4ff9c9fc8e8f9faf9c419de123df6fc803797bbeece",
+      "size": 21165
     },
     ".opencode/scripts/data_modules/context_weights.py": {
       "sha256": "7e30fa78a590028ef472c88e44f6108ad0af917a52d71994ee7bb62d2848d706",
