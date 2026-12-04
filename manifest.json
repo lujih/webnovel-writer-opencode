@@ -1,37 +1,17 @@
 {
-  "version": "v4.6.1",
+  "version": "v4.6.1-20261204.1641",
   "tag": "v4.6.1",
-  "updated": "2026-12-04T16:32:12Z",
+  "updated": "2026-12-04T16:41:37Z",
   "changelog": [
     {
-      "hash": "1bc8593",
-      "type": "fix(review)",
-      "message": "fix(review): \u76f2\u8bc4\u8bf4\u660e\u79fb\u5230\u6587\u4ef6\u672b\u5c3e\u2014\u2014\u4e2d\u95f4\u63d2\u5165\u4f1a\u649e\u884c\u53f7\u951a\u70b9"
+      "hash": "eb81394",
+      "type": "fix",
+      "message": "fix: \u6536\u5c3e\u4e24\u5904\u4f1a\u9759\u9ed8\u635f\u574f\u7684\u8def\u5f84\u2014\u2014\u5269\u4f59 OR REPLACE \u4e0e uninstall \u5b88\u536b"
     },
     {
-      "hash": "b0bace2",
+      "hash": "528542f",
       "type": "chore",
-      "message": "chore: update manifest to v4.6.0-20261204.1629 [skip ci]"
-    },
-    {
-      "hash": "9900b37",
-      "type": "docs(review)",
-      "message": "docs(review): \u8865\u76f2\u8bc4\u8981\u6c42\u2014\u2014\u8bc4\u5ba1\u53ea\u770b\u6b63\u6587\u4e0e\u5408\u540c\uff0c\u4e0d\u53c2\u8003\u4f1a\u8bdd\u5386\u53f2"
-    },
-    {
-      "hash": "e39dbad",
-      "type": "docs",
-      "message": "docs: snapshot \u9608\u503c\u4e0e\u8bbe\u8ba1\u89c4\u683c\uff088/8 \u6536\u5c3e\uff09"
-    },
-    {
-      "hash": "21cecb9",
-      "type": "chore",
-      "message": "chore: release v4.6.0 [skip ci]"
-    },
-    {
-      "hash": "6c29bb7",
-      "type": "chore",
-      "message": "chore: update manifest to v4.5.1-20261204.1625 [skip ci]"
+      "message": "chore: release v4.6.1 [skip ci]"
     }
   ],
   "files": {
@@ -840,8 +820,8 @@
       "size": 4763
     },
     ".opencode/scripts/data_modules/index_chapter_mixin.py": {
-      "sha256": "05e35cbbb754bc0bc811d91608b0da0a589baad3e47a9b851b59dacd277b7d8a",
-      "size": 11250
+      "sha256": "8a3cb83f8cab83ca0b672fdf2d6fc20fabd1931638dcc9f18c82956d76d21db9",
+      "size": 11445
     },
     ".opencode/scripts/data_modules/index_debt_mixin.py": {
       "sha256": "c9574705fe353e9ae8de2a2c42bd993063d308ea5099aa2a9815885417dba651",
@@ -972,8 +952,8 @@
       "size": 4683
     },
     ".opencode/scripts/data_modules/rag_adapter.py": {
-      "sha256": "f033eb95a84e8655d0a508275f9c68a52600db3fea36a729413f7f8d1733326d",
-      "size": 60051
+      "sha256": "36e2800148854b6df0407709e0c1d3232ee4821c6dac5c4d16486c6add98b99f",
+      "size": 60770
     },
     ".opencode/scripts/data_modules/review_schema.py": {
       "sha256": "e9431c648e8c116398f3954e906e1fc9bdb5e2861cf1e2b0bc13a880e637aa2a",
@@ -1392,8 +1372,8 @@
       "size": 7193
     },
     ".opencode/scripts/data_modules/tests/test_index_upsert_preserves_created_at.py": {
-      "sha256": "56967fa6911490bca7f6dd22a7368230bcfcaec276b6dc82f28711ab9c824a22",
-      "size": 5040
+      "sha256": "521d60128d63d684af35e706671423a60293f014e1963df889624f0d58051b3c",
+      "size": 7048
     },
     ".opencode/scripts/data_modules/tests/test_init_project_pruning.py": {
       "sha256": "4abb45e8e4030c07727e72b763efcad5a4932cdbf406f029fd86a6f39d7555e7",
@@ -1486,6 +1466,10 @@
     ".opencode/scripts/data_modules/tests/test_npm_publish_workflow.py": {
       "sha256": "c25ec92a264aecb005af85f2efbe060381d1f4bfb0cf53aafff5c0aaf34b879b",
       "size": 4527
+    },
+    ".opencode/scripts/data_modules/tests/test_npm_uninstall_guard.py": {
+      "sha256": "bed074c2d91e2fa74d2e4263b42ab66598a14a6226ff542b393adef0012e16d5",
+      "size": 4139
     },
     ".opencode/scripts/data_modules/tests/test_observer_free_text_events.py": {
       "sha256": "02856faff50c2080a29ac0cbdb87b85abca3c21719ad5c983d1babee82c39b0b",
