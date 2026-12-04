@@ -160,10 +160,15 @@ class TestMainScansBodyDirNotStoryDir:
     def _run(self, project: Path, *extra: str):
         import subprocess
 
+        # 显式 encoding="utf-8"：脚本的 __main__ 会调用
+        # enable_windows_utf8_stdio()（GBK 控制台下 emoji 不再崩），
+        # 因此子进程输出**确定是 UTF-8**。用默认编码解码会在中文 Windows
+        # 上 mismatch（之前正是按 GBK 解 UTF-8 而失败）。
         return subprocess.run(
             [sys.executable, str(SCRIPTS / "data_modules" / "chapter_rename.py"),
              "--project-root", str(project), *extra],
-            capture_output=True, text=True, timeout=120,
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            timeout=120,
         )
 
     def test_cli_finds_chapters_in_body_dir(self, project):

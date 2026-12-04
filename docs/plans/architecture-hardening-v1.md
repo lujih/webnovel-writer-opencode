@@ -483,3 +483,23 @@ if (mirror) { rmSync(agents); rmSync(claude); }          // AGENTS==CLAUDE 时�
 - 测试 7 例（真实仓库 true / 书项目 false / 缺文件 false / 坏 JSON false / 根 package.json 也可识别 / 守卫在 `rmSync(dest` 之前 / 函数已导出）。
 
 **没有跑真正的 `uninstall()`**：`confirm()` 在非 TTY 下默认取消，跑了也验不到守卫，反而要冒误删风险。
+
+### 12.3 GBK 控制台安全（380 处 emoji 的真实风险）
+
+扫描发现 `.opencode/scripts` 里有 **380 处非 GBK 字符、分布在 42 个文件**（`✅` 73、`❌` 64、`⚠️` 127）。
+
+**但没有逐处改**——先定位了三条输出路径：
+
+| 路径 | 编码处理 | 结论 |
+|---|---|---|
+| CLI（`webnovel.py` → `data_modules/webnovel.py`） | `_run_data_module` 已调 `enable_windows_utf8_stdio(skip_in_pytest=True)` | 真实使用不崩 |
+| 子进程脚本（`_run_script`） | 已传 `-X utf8` + `PYTHONIOENCODING=utf-8` | 不崩 |
+| **直跑 `data_modules/xxx.py`** | **无保护** | **会崩** |
+
+所以真正需要修的是第三类。扫描出 11 个「有 `__main__` 块 + 含 emoji + 未启用 UTF-8 stdio」的脚本，在 `__main__` 块首行加启用调用（带 `ImportError` 回退，因为直跑 `data_modules/*.py` 时 `scripts/` 不在 `sys.path`）：
+
+`migrate_state_to_sqlite` / `doctor` / `artifact_validator` / `gen_manifest` / `sync_agents_md` / `publisher/__init__` / `idempotency_probe` / `chapter_rename` / `migrate_agents_v2_permissions` / `structural_checker`（10 个打上；`state_change_log` 无 `__main__` 块，跳过）。
+
+**新增 `test_cli_gbk_safety.py`（7 例）**：用 `PYTHONIOENCODING=gbk` 起子进程跑 `ssot verify` / `ssot verify --json` / `run-log list` / `changes audit` / `canon list` / `status` / `where`，断言不出现 `UnicodeEncodeError` 或 `codec can't encode`。全部通过——说明只读命令在 GBK 下是安全的。
+
+**连带修**：`test_chapter_rename.py` 的子进程解码改为显式 `encoding="utf-8"`。加了 `enable_windows_utf8_stdio()` 后脚本输出**确定是 UTF-8**，测试若仍按默认（GBK）解码就会 mismatch——这不是"为了让测试变绿而改测试"，而是产品编码契约变了、断言要跟上。

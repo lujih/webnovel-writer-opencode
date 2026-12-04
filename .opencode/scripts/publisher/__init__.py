@@ -710,4 +710,11 @@ def main():
 
 
 if __name__ == "__main__":
+    try:
+        from runtime_compat import enable_windows_utf8_stdio
+    except ImportError:  # 直跑 data_modules/*.py：scripts/ 不在 sys.path
+        import sys as _sys, pathlib as _pathlib
+        _sys.path.insert(0, str(_pathlib.Path(__file__).resolve().parents[1]))
+        from runtime_compat import enable_windows_utf8_stdio
+    enable_windows_utf8_stdio()
     main()
