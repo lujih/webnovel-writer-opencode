@@ -1,17 +1,17 @@
 {
-  "version": "v4.2.0-20261204.1519",
+  "version": "v4.2.0-20261204.1531",
   "tag": "v4.2.0",
-  "updated": "2026-12-04T15:19:37Z",
+  "updated": "2026-12-04T15:31:52Z",
   "changelog": [
     {
-      "hash": "4ea1324",
-      "type": "docs",
-      "message": "docs: \u67b6\u6784\u52a0\u56fa\u8ba1\u5212 v1\uff08\u542b\u5e42\u7b49\u5b9e\u6d4b\u4e0e\u81ea\u68c0\u4fee\u6b63\uff09"
+      "hash": "920b7d5",
+      "type": "feat(events)",
+      "message": "feat(events): \u4e8b\u4ef6\u7248\u672c\u5316\u2014\u2014schema_version + upcaster \u94fe"
     },
     {
-      "hash": "2166a08",
+      "hash": "3358f2c",
       "type": "chore",
-      "message": "chore: update manifest to v4.2.0-20261204.1455 [skip ci]"
+      "message": "chore: update manifest to v4.2.0-20261204.1519 [skip ci]"
     }
   ],
   "files": {
@@ -788,12 +788,16 @@
       "size": 12044
     },
     ".opencode/scripts/data_modules/event_log_store.py": {
-      "sha256": "e60a1c60b274e3b454f8dc1940dd6fcaed512677d5ce20a8ccb1db24c945c174",
-      "size": 9617
+      "sha256": "243c1d505f5c0b00985c24df6cef106905b15d7b32aad934d415a4027a8cdbb3",
+      "size": 10061
     },
     ".opencode/scripts/data_modules/event_projection_router.py": {
       "sha256": "5b4adeb99c5e44e16922cad13a3054e71e625a820f5c06e1e8ce7150d611746b",
       "size": 2153
+    },
+    ".opencode/scripts/data_modules/event_upcaster.py": {
+      "sha256": "bf040a37c2d14a04f1dcc94c969af22275d665a42e2f989192d20b8777a680ee",
+      "size": 4976
     },
     ".opencode/scripts/data_modules/flag_triage.py": {
       "sha256": "b693c89699725e33197c8623b41880bcce60d20a72b755c1f92bd53a0527e91c",
@@ -964,8 +968,8 @@
       "size": 21853
     },
     ".opencode/scripts/data_modules/ssot_enforcer.py": {
-      "sha256": "794db732b74ae409b259e6f583bbc6f6da483ef00c479cd09ba04e4c1716f9ac",
-      "size": 50459
+      "sha256": "ec86872d9ccb0e769073cedef05931e8f7a6d130163acc4440e2c2d15b2c4ec5",
+      "size": 50785
     },
     ".opencode/scripts/data_modules/state_change_log.py": {
       "sha256": "0971f7c417a255901c2d7a7d45c3e8bf31bd29e484978db0261ff4923acd12f1",
@@ -996,8 +1000,8 @@
       "size": 7210
     },
     ".opencode/scripts/data_modules/story_event_schema.py": {
-      "sha256": "69261ec8dd0abf74c5360afa37a01cd3adb523af788f28b181290662d1473a5b",
-      "size": 644
+      "sha256": "a6a17489292cf1406415e2e030f0e8b28b88969dab98044edf12c48b4cd9ba45",
+      "size": 977
     },
     ".opencode/scripts/data_modules/story_runtime_health.py": {
       "sha256": "9641315c29c32c7970cc0939550b08e3ec80731d8c62fd774387a2e4246ca93b",
@@ -1308,12 +1312,16 @@
       "size": 8023
     },
     ".opencode/scripts/data_modules/tests/test_event_log_store.py": {
-      "sha256": "63f6691366be3fbf0c050ce4a3939969e4b46361a50b0672251d4245dcc2f389",
-      "size": 3993
+      "sha256": "fe0fe9e67643da4dee2197c16ab4516896522217c1eff0c72be638cc74e1adc3",
+      "size": 4210
     },
     ".opencode/scripts/data_modules/tests/test_event_projection_router.py": {
       "sha256": "8a1046e63671db63f405ce41852001ceff7d48d13b20743159b30ca92d3edb22",
       "size": 4386
+    },
+    ".opencode/scripts/data_modules/tests/test_event_upcaster.py": {
+      "sha256": "82a20c775cdef61b55a896aa6d763b9bfb9c6bc9c1f541b3caa8ec82ec11ec69",
+      "size": 7175
     },
     ".opencode/scripts/data_modules/tests/test_export_manager.py": {
       "sha256": "637596efeb95127752c6d3bdc23dd0b2bf0c58533facb06b9c903d61c05da5e3",
