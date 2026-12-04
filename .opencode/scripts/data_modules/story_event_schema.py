@@ -10,6 +10,11 @@ from pydantic import BaseModel, Field
 class StoryEvent(BaseModel):
     event_id: str
     chapter: int = Field(ge=1)
+    # 事件 schema 版本。历史事件没有这个字段，读入时由
+    # `event_upcaster.upcast()` 按 LEGACY_EVENT_VERSION 补齐；
+    # 写入时由 `EventLogStore.normalize_events()` 填当前版本。
+    # 缺省值让 `StoryEvent(**legacy_dict)` 保持向后兼容。
+    schema_version: int = Field(default=1, ge=1)
     event_type: Literal[
         "character_state_changed",
         "relationship_changed",

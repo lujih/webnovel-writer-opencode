@@ -361,3 +361,26 @@ if (mirror) { rmSync(agents); rmSync(claude); }          // AGENTS==CLAUDE 时�
 现有测试用 tmp 目录，所以从未触发。**建议**：加一条守卫——检测 `cwd` 下同时存在 `.git` 与 `package.json` 且 `package.json` 的 `name` 是本包名时，拒绝执行并提示"这是源码仓库，不是书项目"。
 
 **未做**：属于"危险操作加防护"，不在本次架构加固的主线上；但与 §10.1 的事件叠加，值得单独排期。
+
+---
+
+## 十一、执行进度
+
+| # | 项 | 状态 | 实测 |
+|---|---|---|---|
+| 1 | P0-1 事件版本化 | ✅ **完成**（commit `feat(events)`） | 真书 `ssot verify` 漂移项**与升级前完全一致**（4 项），说明零行为变化；16 例新测试 + 既有 2906 例全绿 |
+| 2 | P0-2 verify 方向化 | ⬜ 待做 | — |
+| 3 | P1-3 `created_at` 不被篡改 | ⬜ 待做 | 探针已定位（`index.db` 的 `chapters.created_at` 每次刷新） |
+| 4 | P1-2 幂等测试扩面 | ⬜ 待做 | 探针脚本已入库 |
+| 5 | P1-1A 证据化 pass | ⬜ 待做 | — |
+| 6 | P2-1 拆 context_manager | ⬜ 待做 | 17 个 `_load_*` 已清点 |
+| 7 | P1-1B/C 多采样 + 盲评 | ⬜ 待做 | 前提已修正：当前是**单次** reviewer |
+| 8 | P2-2 snapshot 文档 | ⬜ 待做 | — |
+
+### 阶段 1 落地笔记
+
+- `event_upcaster.py`（新，~150 行）：`register(from_version, event_type, fn)` + `upcast()` 纯函数 + `upcast_many()`。`event_type="*"` 表示全局升级。
+- 两条读路径都要接：`EventLogStore.read_events`/`list_recent` 与 `ssot_enforcer.read_events`（后者有自己的遍历实现，不经过 store）。**只接一条会导致 audit 看到升级后、rebuild 看到原始版本**。
+- `CURRENT_EVENT_SCHEMA_VERSION = 1`、链为空——所以这次上线**零行为变化**，真书 58 章事件原样可读。
+- 写入路径 `normalize_events` 显式 `setdefault("schema_version", CURRENT)`，新事件永远带最新版本。
+- **测试踩坑**：monkeypatch `CURRENT_EVENT_SCHEMA_VERSION` 时若另 `import data_modules.event_upcaster`，在全量跑里会拿到 `scripts.data_modules.event_upcaster` **另一个模块实例**，patch 打偏。改为对测试顶部已导入的 `up` 对象 patch（`monkeypatch.setattr(up, ...)`）后修复。

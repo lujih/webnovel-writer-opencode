@@ -32,6 +32,7 @@ try:
 except (ImportError, OSError):  # pragma: no cover
     FileLock = None  # type: ignore[assignment]
 
+from .event_upcaster import upcast
 from .entity_index_utils import ENTITY_TYPES
 
 logger = logging.getLogger(__name__)
@@ -225,7 +226,10 @@ def read_events(project_root: Path,
             continue
         if chapter is not None and event.get("chapter") != chapter:
             continue
-        events.append(event)
+        # 加载层升级：ssot 有自己的读事件路径（不经过 EventLogStore），
+        # 所以 upcast 必须在这里也调用一次，否则 verify/rebuild 看到的
+        # 是原始版本，而 changes/audit 看到的是升级后的版本——两条路分叉。
+        events.append(upcast(event))
     if skipped:
         logger.warning("ssot: read_events 跳过 %d 个事件文件（详见上方 error 日志）", skipped)
     return events

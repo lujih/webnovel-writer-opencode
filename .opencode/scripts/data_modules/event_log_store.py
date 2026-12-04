@@ -10,6 +10,11 @@ from pathlib import Path
 from typing import Any, Dict, Iterator, List
 
 from .story_contracts import StoryContractPaths, read_json_if_exists, write_json
+from .event_upcaster import (
+    CURRENT_EVENT_SCHEMA_VERSION,
+    upcast,
+    upcast_many,
+)
 from .story_event_schema import StoryEvent
 
 
@@ -66,7 +71,11 @@ class EventLogStore:
         return path
 
     def read_events(self, chapter: int) -> List[Dict[str, Any]]:
-        return list(read_json_if_exists(self.paths.event_json(chapter)) or [])
+        """读取并**升级**事件。
+
+        upcast 只发生在读取路径：磁盘上的事件保持原始字节，历史可审。
+        """
+        return upcast_many(read_json_if_exists(self.paths.event_json(chapter)) or [])
 
     def list_recent(self, chapter: int | None = None, limit: int = 200) -> List[Dict[str, Any]]:
         db_path = self.project_root / ".webnovel" / "index.db"
@@ -106,13 +115,13 @@ class EventLogStore:
             except json.JSONDecodeError:
                 payload = {}
             result.append(
-                {
+                upcast({
                     "event_id": row["event_id"],
                     "chapter": row["chapter"],
                     "event_type": row["event_type"],
                     "subject": row["subject"],
                     "payload": payload,
-                }
+                })
             )
         return result
 
@@ -188,6 +197,8 @@ class EventLogStore:
                 continue
             payload = dict(event)
             payload["chapter"] = int(payload.get("chapter") or chapter)
+            # 写入即当前版本：历史事件不被改写，新事件永远带最新 schema_version
+            payload.setdefault("schema_version", CURRENT_EVENT_SCHEMA_VERSION)
             normalized.append(StoryEvent.model_validate(payload).model_dump())
         return normalized
 

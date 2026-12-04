@@ -90,10 +90,13 @@ def test_event_log_store_recent_and_health_use_sqlite_mirror(tmp_path):
     recent = store.list_recent(limit=10)
     assert [item["event_id"] for item in recent] == ["evt-004", "evt-003"]
     chapter_only = store.list_recent(chapter=3, limit=10)
+    # read 路径会补 `schema_version`（event_upcaster.upcast）：历史事件无此字段，
+    # 未升级的原始版本由 LEGACY_EVENT_VERSION 归一，磁盘字节不变。
     assert chapter_only == [
         {
             "event_id": "evt-003",
             "chapter": 3,
+            "schema_version": 1,
             "event_type": "promise_created",
             "subject": "救人承诺",
             "payload": {"target": "小医仙"},
