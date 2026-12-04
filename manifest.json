@@ -1,42 +1,17 @@
 {
-  "version": "v4.3.0",
-  "tag": "v4.3.0",
-  "updated": "2026-12-04T15:32:19Z",
+  "version": "v4.4.0-20261204.1544",
+  "tag": "v4.4.0",
+  "updated": "2026-12-04T15:44:24Z",
   "changelog": [
     {
-      "hash": "920b7d5",
-      "type": "feat(events)",
-      "message": "feat(events): \u4e8b\u4ef6\u7248\u672c\u5316\u2014\u2014schema_version + upcaster \u94fe"
+      "hash": "1dcff7a",
+      "type": "feat(ssot)",
+      "message": "feat(ssot): verify \u6f02\u79fb\u65b9\u5411\u5316\u2014\u2014\u533a\u5206\u300c\u6295\u5f71\u843d\u540e\u300d\u4e0e\u300c\u4e8b\u4ef6\u7f3a\u5931\u300d"
     },
     {
-      "hash": "3358f2c",
+      "hash": "9876d3c",
       "type": "chore",
-      "message": "chore: update manifest to v4.2.0-20261204.1519 [skip ci]"
-    },
-    {
-      "hash": "4ea1324",
-      "type": "docs",
-      "message": "docs: \u67b6\u6784\u52a0\u56fa\u8ba1\u5212 v1\uff08\u542b\u5e42\u7b49\u5b9e\u6d4b\u4e0e\u81ea\u68c0\u4fee\u6b63\uff09"
-    },
-    {
-      "hash": "2166a08",
-      "type": "chore",
-      "message": "chore: update manifest to v4.2.0-20261204.1455 [skip ci]"
-    },
-    {
-      "hash": "ad992bf",
-      "type": "docs",
-      "message": "docs: \u67b6\u6784\u56fe\uff08SVG \u81ea\u7ed8 + 6 \u5f20 Mermaid \u5206\u5c42\u62c6\u89e3\uff09"
-    },
-    {
-      "hash": "950157f",
-      "type": "chore",
-      "message": "chore: release v4.2.0 [skip ci]"
-    },
-    {
-      "hash": "88e6216",
-      "type": "chore",
-      "message": "chore: update manifest to v4.1.0-20261203.1619 [skip ci]"
+      "message": "chore: release v4.3.0 [skip ci]"
     }
   ],
   "files": {
@@ -993,8 +968,8 @@
       "size": 21853
     },
     ".opencode/scripts/data_modules/ssot_enforcer.py": {
-      "sha256": "ec86872d9ccb0e769073cedef05931e8f7a6d130163acc4440e2c2d15b2c4ec5",
-      "size": 50785
+      "sha256": "1263b74a090d4573624a65dfbd0625e0f5324d8d4ce54c0c9c7159aca11e2cba",
+      "size": 56381
     },
     ".opencode/scripts/data_modules/state_change_log.py": {
       "sha256": "0971f7c417a255901c2d7a7d45c3e8bf31bd29e484978db0261ff4923acd12f1",
@@ -1684,6 +1659,10 @@
       "sha256": "a5deac1f7f1086bf9ca5a415b8d3ca615784fac0cf0f586bc370c61d3147c9b9",
       "size": 14126
     },
+    ".opencode/scripts/data_modules/tests/test_ssot_verify_direction.py": {
+      "sha256": "c50e9d31341fa0af9e0d2527aa6321f3d8bfe503c7e26648a683f30d39e070de",
+      "size": 6476
+    },
     ".opencode/scripts/data_modules/tests/test_ssot_verify_shape_aware.py": {
       "sha256": "bd13e976e75594011708cb1c6d06183fddc146bf38a837c13aa194082bf0343e",
       "size": 4988
@@ -1821,8 +1800,8 @@
       "size": 9978
     },
     ".opencode/scripts/data_modules/webnovel.py": {
-      "sha256": "5b07fb9120d9fb2a500c1e665ff641c7d7321d90a1cd6fc40507aeb2747045d0",
-      "size": 50539
+      "sha256": "7b5ac9553cc43684656ab48fc2d78901e3d6f74502ca10308213547c4246ab7b",
+      "size": 50798
     },
     ".opencode/scripts/data_modules/workflow_checkpoint.py": {
       "sha256": "d4313980a6478f29b9acf12fcfd8ec1f706ddf9c21f42e4400660f034e2128ef",
