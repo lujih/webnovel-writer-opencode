@@ -1,27 +1,17 @@
 {
-  "version": "v4.2.0",
+  "version": "v4.2.0-20261204.1455",
   "tag": "v4.2.0",
-  "updated": "2026-12-03T16:19:22Z",
+  "updated": "2026-12-04T14:55:54Z",
   "changelog": [
     {
-      "hash": "7826d7d",
-      "type": "feat(consistency)",
-      "message": "feat(consistency): canon lock \u652f\u6301\u5141\u8bb8\u503c\u96c6\u5408\uff08--also\uff09"
-    },
-    {
-      "hash": "1a78ee3",
+      "hash": "ad992bf",
       "type": "docs",
-      "message": "docs: canon lock \u7684\u9002\u7528\u8fb9\u754c\uff08\u771f\u6570\u636e\u7ed3\u8bba\uff1a\u56db\u4e2a\u5019\u9009\u90fd\u9501\u4e0d\u4e86\uff09"
+      "message": "docs: \u67b6\u6784\u56fe\uff08SVG \u81ea\u7ed8 + 6 \u5f20 Mermaid \u5206\u5c42\u62c6\u89e3\uff09"
     },
     {
-      "hash": "1ef9062",
+      "hash": "950157f",
       "type": "chore",
-      "message": "chore: release v4.1.0 [skip ci]"
-    },
-    {
-      "hash": "75384bf",
-      "type": "chore",
-      "message": "chore: update manifest to v4.0.0-20261128.1614 [skip ci]"
+      "message": "chore: release v4.2.0 [skip ci]"
     }
   ],
   "files": {
@@ -1872,6 +1862,10 @@
     ".opencode/scripts/extract_chapter_context.py": {
       "sha256": "7a355d11311fa47688a9a807b544642f316a9f93972cdaab64825a0f29ffe148",
       "size": 15504
+    },
+    ".opencode/scripts/gen_architecture_svg.py": {
+      "sha256": "acd5a368bb1d0c60f97e715ae1a30511fe7f9e83f234f4f7f765190e215b89e7",
+      "size": 12466
     },
     ".opencode/scripts/gen_manifest.py": {
       "sha256": "d218b3af5ed7074fce943b382dcf75d9aa52203342b859727bfd9b4dc8d7e000",
