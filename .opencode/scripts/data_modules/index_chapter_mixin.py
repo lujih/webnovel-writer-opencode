@@ -13,14 +13,26 @@ from typing import Any, Dict, List, Optional
 
 class IndexChapterMixin:
     def add_chapter(self, meta: ChapterMeta):
-        """添加/更新章节元数据"""
+        """添加/更新章节元数据。
+
+        **必须用 UPSERT 而不是 `INSERT OR REPLACE`**：REPLACE 等价于
+        「DELETE 后 INSERT」，会让 `created_at`（列默认 CURRENT_TIMESTAMP）
+        被重置为当前时间，并把本次未提供的列（`content_hash` 等）清空。
+        实测：`projections retry` 每跑一次就把 `chapters.created_at` 刷新一遍。
+        """
         with self._get_conn() as conn:
             cursor = conn.cursor()
             cursor.execute(
                 """
-                INSERT OR REPLACE INTO chapters
+                INSERT INTO chapters
                 (chapter, title, location, word_count, characters, summary)
                 VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(chapter) DO UPDATE SET
+                    title = excluded.title,
+                    location = excluded.location,
+                    word_count = excluded.word_count,
+                    characters = excluded.characters,
+                    summary = excluded.summary
             """,
                 (
                     meta.chapter,

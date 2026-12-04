@@ -19,11 +19,21 @@ class IndexReadingMixin:
             cursor = conn.cursor()
             cursor.execute(
                 """
-                INSERT OR REPLACE INTO chapter_reading_power
+                INSERT INTO chapter_reading_power
                 (chapter, hook_type, hook_strength, coolpoint_patterns,
                  micropayoffs, hard_violations, soft_suggestions,
                  is_transition, override_count, debt_balance)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(chapter) DO UPDATE SET
+                    hook_type = excluded.hook_type,
+                    hook_strength = excluded.hook_strength,
+                    coolpoint_patterns = excluded.coolpoint_patterns,
+                    micropayoffs = excluded.micropayoffs,
+                    hard_violations = excluded.hard_violations,
+                    soft_suggestions = excluded.soft_suggestions,
+                    is_transition = excluded.is_transition,
+                    override_count = excluded.override_count,
+                    debt_balance = excluded.debt_balance
             """,
                 (
                     meta.chapter,

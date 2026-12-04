@@ -370,7 +370,7 @@ if (mirror) { rmSync(agents); rmSync(claude); }          // AGENTS==CLAUDE 时�
 |---|---|---|---|
 | 1 | P0-1 事件版本化 | ✅ **完成**（commit `feat(events)`） | 真书 `ssot verify` 漂移项**与升级前完全一致**（4 项），说明零行为变化；16 例新测试 + 既有 2906 例全绿 |
 | 2 | P0-2 verify 方向化 | ✅ **完成**（commit `feat(ssot)`） | 每条漂移带 `direction`/`action`/`action_hint`；`verify --json` 输出结构化列表；2906 → **2914** 例全绿 |
-| 3 | P1-3 `created_at` 不被篡改 | ⬜ 待做 | 探针已定位（`index.db` 的 `chapters.created_at` 每次刷新） |
+| 3 | P1-3 `created_at` 不被篡改 | ✅ **完成**（commit `fix(index)`） | 根因是 `INSERT OR REPLACE`（= DELETE+INSERT）；改 UPSERT 后真书两次 retry 的 `created_at` 均为 `2026-05-07 14:34:56` 不变 |
 | 4 | P1-2 幂等测试扩面 | ⬜ 待做 | 探针脚本已入库 |
 | 5 | P1-1A 证据化 pass | ⬜ 待做 | — |
 | 6 | P2-1 拆 context_manager | ⬜ 待做 | 17 个 `_load_*` 已清点 |
@@ -391,3 +391,11 @@ if (mirror) { rmSync(agents); rmSync(claude); }          // AGENTS==CLAUDE 时�
 - `format_verify_report()` 按方向分组，并新增 `verify --json`（`webnovel.py` 侧也加了转发）。
 - **一处检测被撤回**：初版新增了「state 标记已提交但事件日志无事件 -> `event_missing` -> rebuild 会删投影」。真书确实有 17 章命中（第 35 章起，`meta.status=accepted` 但 `accepted_events=[]`），但**这个判断是错的**——`rebuild_state_json()` 的 `_SPECIAL_MERGE_FIELDS` 会逐章合并保留 `chapter_status`，既有测试 `test_verify_state_superset_is_not_drift` 与 `test_rebuild_then_verify_is_clean` 明确把「state 超集」定义为合法。撤回检测，只保留方向化。
 - **GBK 符号坑（真 bug）**：`↳`(U+21B3) 与 `⚠️`(U+26A0+VS16) 在 cp936 控制台编不出来，`webnovel.py ssot verify` 在默认 Windows 环境直接抛 `UnicodeEncodeError`。被 `test_cli_error_presentation::test_no_traceback` 抓到。**CLI 输出一律用 ASCII 符号**（`->`、`[!]`）。既有代码里仍有 `⚠️`（如 rebuild 分支），属同一隐患，未在本轮修。
+
+### 阶段 3 落地笔记
+
+- 根因不是「写错值」，而是 `INSERT OR REPLACE` 的语义：SQLite 把它实现为「DELETE 冲突行 + INSERT」，于是列默认值 `CURRENT_TIMESTAMP` 重新求值、**且本次未列出的列被重置为空**。
+- 两处都改了：`index_chapter_mixin.add_chapter`（chapters）与 `index_reading_mixin.save_chapter_reading_power`（chapter_reading_power）。改成 `INSERT ... ON CONFLICT(<pk>) DO UPDATE SET <显式列>`。
+- 顺带修掉一个更隐蔽的问题：真书的 `chapters` 表有 `content_hash` / `updated_at`（迁移加的列，`CREATE TABLE` 里没有）。REPLACE 会把它们清空，UPSERT 不会——测试用 `ALTER TABLE` 造出同样的列形状来钉住。
+- 真书复验：`created_at` 两次 retry 后保持 `2026-05-07 14:34:56`。
+- 剩余未修：`appearances` / `vectors` / `vectors_migrating` 仍用 `INSERT OR REPLACE`（这三张表没有 `created_at`，但 REPLACE 仍会清空未提供的列；是否要改取决于它们是否有迁移加列——未验证，留待需要时）。
