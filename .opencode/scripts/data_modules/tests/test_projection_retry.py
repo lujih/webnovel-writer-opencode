@@ -29,6 +29,11 @@ if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
 from data_modules.chapter_commit_service import ChapterCommitService  # noqa: E402
+from data_modules.projection_snapshot import (  # noqa: E402
+    describe_diff,
+    diff_snapshots,
+    snapshot_tree,
+)
 
 
 def _project(tmp_path: Path) -> Path:
@@ -88,6 +93,35 @@ class TestRetry:
         assert result["after"], "至少要跑过 state 等 writer"
         saved = json.loads(path.read_text(encoding="utf-8"))
         assert saved["projection_status"] == result["after"], "结果必须落回 commit 文件"
+
+    def test_all_projections_are_byte_identical_after_retry(self, tmp_path):
+        """重跑不得改变**任何**投影产物的内容（归一化时间戳后）。
+
+        `test_is_idempotent_for_event_log` 只比事件日志；这里扩到全部产物：
+        `state.json` / `index.db` / `summaries/` / `memory_scratchpad.json` /
+        `vectors.db` / `story/*.md`。
+
+        为什么需要「归一化」：一次 retry 必然刷新 `meta.last_updated`、
+        `open_loops[].updated_at`、`rag_schema_meta.updated_at` 等时间戳，
+        直接比哈希永远不等，会把「有没有重复数据」这个真问题淹掉。
+
+        `chapters.created_at` 不豁免——它按语义首次写入后不该变，由
+        `test_index_upsert_preserves_created_at` 单独钉住。
+        """
+        root = _project(tmp_path)
+        _commit(root, 1)
+        service = ChapterCommitService(root)
+
+        # 先跑一次把投影生成出来（commit 文件是 _commit() 直接写的，
+        # 不走 persist_commit——那会撞 precommit gate 的项目阶段检查）
+        service.retry_projections(1)
+
+        before = snapshot_tree(root)
+        service.retry_projections(1)
+        after = snapshot_tree(root)
+
+        changed = diff_snapshots(before, after)
+        assert not changed, "重跑改变了投影产物：\n" + "\n".join(describe_diff(before, after, changed))
 
     def test_is_idempotent_for_event_log(self, tmp_path):
         root = _project(tmp_path)

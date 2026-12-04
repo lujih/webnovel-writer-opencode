@@ -207,7 +207,11 @@ class EventLogStore:
             conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS story_events (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    -- 不要 AUTOINCREMENT：`INSERT OR IGNORE` 即使冲突被忽略，
+                    -- AUTOINCREMENT 也会推进 sqlite_sequence，导致同一事件集
+                    -- 重跑一次就改变 index.db 的字节（幂等测试因此恒红）。
+                    -- 事件 id 由 event_id(UNIQUE) 标识，rowid 复用无害。
+                    id INTEGER PRIMARY KEY,
                     event_id TEXT NOT NULL UNIQUE,
                     chapter INTEGER NOT NULL,
                     event_type TEXT NOT NULL,

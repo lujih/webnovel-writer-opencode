@@ -371,7 +371,7 @@ if (mirror) { rmSync(agents); rmSync(claude); }          // AGENTS==CLAUDE 时�
 | 1 | P0-1 事件版本化 | ✅ **完成**（commit `feat(events)`） | 真书 `ssot verify` 漂移项**与升级前完全一致**（4 项），说明零行为变化；16 例新测试 + 既有 2906 例全绿 |
 | 2 | P0-2 verify 方向化 | ✅ **完成**（commit `feat(ssot)`） | 每条漂移带 `direction`/`action`/`action_hint`；`verify --json` 输出结构化列表；2906 → **2914** 例全绿 |
 | 3 | P1-3 `created_at` 不被篡改 | ✅ **完成**（commit `fix(index)`） | 根因是 `INSERT OR REPLACE`（= DELETE+INSERT）；改 UPSERT 后真书两次 retry 的 `created_at` 均为 `2026-05-07 14:34:56` 不变 |
-| 4 | P1-2 幂等测试扩面 | ⬜ 待做 | 探针脚本已入库 |
+| 4 | P1-2 幂等测试扩面 | ✅ **完成**（commit `test(projections)`） | 全部产物归一化后一致；过程中修掉 `AUTOINCREMENT` 序列漂移，并确认 SQLite 只能比逻辑内容 |
 | 5 | P1-1A 证据化 pass | ⬜ 待做 | — |
 | 6 | P2-1 拆 context_manager | ⬜ 待做 | 17 个 `_load_*` 已清点 |
 | 7 | P1-1B/C 多采样 + 盲评 | ⬜ 待做 | 前提已修正：当前是**单次** reviewer |
@@ -399,3 +399,13 @@ if (mirror) { rmSync(agents); rmSync(claude); }          // AGENTS==CLAUDE 时�
 - 顺带修掉一个更隐蔽的问题：真书的 `chapters` 表有 `content_hash` / `updated_at`（迁移加的列，`CREATE TABLE` 里没有）。REPLACE 会把它们清空，UPSERT 不会——测试用 `ALTER TABLE` 造出同样的列形状来钉住。
 - 真书复验：`created_at` 两次 retry 后保持 `2026-05-07 14:34:56`。
 - 剩余未修：`appearances` / `vectors` / `vectors_migrating` 仍用 `INSERT OR REPLACE`（这三张表没有 `created_at`，但 REPLACE 仍会清空未提供的列；是否要改取决于它们是否有迁移加列——未验证，留待需要时）。
+
+### 阶段 4 落地笔记
+
+新增 `projection_snapshot.py`（`normalize_timestamps` / `snapshot_tree` / `diff_snapshots`），测试与 `idempotency_probe.py` 共用同一实现——否则两处判据会漂移。
+
+三个发现：
+
+1. **`story_events` 的 `AUTOINCREMENT` 会推进序列**：`INSERT OR IGNORE` 虽然忽略冲突行，但 SQLite 在冲突前已分配 rowid，`sqlite_sequence` 递增 → 同一事件集重跑一次，`index.db` 字节就变。改为 `id INTEGER PRIMARY KEY`（事件由 `event_id` UNIQUE 标识，rowid 复用无害）。
+2. **SQLite 不能比字节**：pytest 环境的 journal 模式与裸脚本不同，同一数据会产生不同页布局。判据改为对 `.db` 用 `iterdump()` 的逻辑哈希，对文本文件用归一化字节哈希。
+3. **`chapters.created_at` 不豁免归一化**：它按语义首次写入后不该变，由 `test_index_upsert_preserves_created_at` 单独钉住；归一化掉它就看不出篡改。

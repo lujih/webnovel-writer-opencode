@@ -46,40 +46,16 @@ sys.path.insert(0, str(_SCRIPTS_DIR))
 
 from data_modules.chapter_commit_service import ChapterCommitService  # noqa: E402
 
-EXCLUDE_PARTS = {"commits", "__pycache__", "runtime"}
-EXCLUDE_NAMES = {"projection_log.jsonl"}
-EXCLUDE_SUFFIXES = {".bak", ".tmp", ".lock", "-wal", "-shm"}
-
-#: 时间戳归一化：ISO 8601 与 SQLite datetime 两种形状都遇到
-_ISO = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[+-]\d{2}:\d{2}|Z)?")
-_SQL = re.compile(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}")
+from data_modules.projection_snapshot import (  # noqa: E402
+    describe_diff,
+    diff_snapshots,
+    snapshot_tree,
+)
 
 
-def _normalize(data: bytes) -> bytes:
-    """把时间戳替换成占位符，让"仅时间戳变化"不算差异。
-
-    不这么做的后果（实测）：`memory_scratchpad.json` 的 `meta.last_updated`
-    每次都变，探针会永远报"不幂等"，把真正的重复数据问题掩盖掉。
-    """
-    text = data.decode("utf-8", errors="surrogateescape")
-    text = _ISO.sub("<ts>", text)
-    text = _SQL.sub("<ts>", text)
-    return text.encode("utf-8", errors="surrogateescape")
-
-
-def snapshot(root: Path, *, normalize: bool = True) -> dict[str, str]:
-    out: dict[str, str] = {}
-    for path in sorted(root.rglob("*")):
-        if not path.is_file():
-            continue
-        rel = path.relative_to(root).as_posix()
-        if any(part in EXCLUDE_PARTS for part in rel.split("/")):
-            continue
-        if path.name in EXCLUDE_NAMES or path.suffix in EXCLUDE_SUFFIXES:
-            continue
-        raw = path.read_bytes()
-        out[rel] = hashlib.sha256(_normalize(raw) if normalize else raw).hexdigest()
-    return out
+def snapshot(root: Path) -> dict[str, str]:
+    """薄封装：探针用的排除项与测试一致（唯一定义在 projection_snapshot）。"""
+    return snapshot_tree(root)
 
 
 def main(argv: list[str]) -> int:
