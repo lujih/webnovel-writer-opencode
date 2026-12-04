@@ -369,7 +369,7 @@ if (mirror) { rmSync(agents); rmSync(claude); }          // AGENTS==CLAUDE 时�
 | # | 项 | 状态 | 实测 |
 |---|---|---|---|
 | 1 | P0-1 事件版本化 | ✅ **完成**（commit `feat(events)`） | 真书 `ssot verify` 漂移项**与升级前完全一致**（4 项），说明零行为变化；16 例新测试 + 既有 2906 例全绿 |
-| 2 | P0-2 verify 方向化 | ⬜ 待做 | — |
+| 2 | P0-2 verify 方向化 | ✅ **完成**（commit `feat(ssot)`） | 每条漂移带 `direction`/`action`/`action_hint`；`verify --json` 输出结构化列表；2906 → **2914** 例全绿 |
 | 3 | P1-3 `created_at` 不被篡改 | ⬜ 待做 | 探针已定位（`index.db` 的 `chapters.created_at` 每次刷新） |
 | 4 | P1-2 幂等测试扩面 | ⬜ 待做 | 探针脚本已入库 |
 | 5 | P1-1A 证据化 pass | ⬜ 待做 | — |
@@ -384,3 +384,10 @@ if (mirror) { rmSync(agents); rmSync(claude); }          // AGENTS==CLAUDE 时�
 - `CURRENT_EVENT_SCHEMA_VERSION = 1`、链为空——所以这次上线**零行为变化**，真书 58 章事件原样可读。
 - 写入路径 `normalize_events` 显式 `setdefault("schema_version", CURRENT)`，新事件永远带最新版本。
 - **测试踩坑**：monkeypatch `CURRENT_EVENT_SCHEMA_VERSION` 时若另 `import data_modules.event_upcaster`，在全量跑里会拿到 `scripts.data_modules.event_upcaster` **另一个模块实例**，patch 打偏。改为对测试顶部已导入的 `up` 对象 patch（`monkeypatch.setattr(up, ...)`）后修复。
+
+### 阶段 2 落地笔记
+
+- `annotate_direction()` 给每条漂移补 `direction` / `action` / `action_hint`：`_unknown_events` -> `unknown_event/upgrade`，其余 -> `read_model_lagging/retry`；`detail` 含 "legacy dict" 的那条改判 `rebuild`（旧版 rebuild 产物的唯一修法）。`info` 级标 `direction="none"`、不带行动建议。
+- `format_verify_report()` 按方向分组，并新增 `verify --json`（`webnovel.py` 侧也加了转发）。
+- **一处检测被撤回**：初版新增了「state 标记已提交但事件日志无事件 -> `event_missing` -> rebuild 会删投影」。真书确实有 17 章命中（第 35 章起，`meta.status=accepted` 但 `accepted_events=[]`），但**这个判断是错的**——`rebuild_state_json()` 的 `_SPECIAL_MERGE_FIELDS` 会逐章合并保留 `chapter_status`，既有测试 `test_verify_state_superset_is_not_drift` 与 `test_rebuild_then_verify_is_clean` 明确把「state 超集」定义为合法。撤回检测，只保留方向化。
+- **GBK 符号坑（真 bug）**：`↳`(U+21B3) 与 `⚠️`(U+26A0+VS16) 在 cp936 控制台编不出来，`webnovel.py ssot verify` 在默认 Windows 环境直接抛 `UnicodeEncodeError`。被 `test_cli_error_presentation::test_no_traceback` 抓到。**CLI 输出一律用 ASCII 符号**（`->`、`[!]`）。既有代码里仍有 `⚠️`（如 rebuild 分支），属同一隐患，未在本轮修。

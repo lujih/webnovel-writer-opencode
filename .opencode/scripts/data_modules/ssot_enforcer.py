@@ -893,6 +893,114 @@ def rebuild_projections(project_root: Path) -> dict:
 # ── Consistency verification ─────────────────────────────────────────
 
 
+#: `state.json` 里表示「这章已入库」的状态值。`chapter_committed` 是本项目
+#: 的实际取值（真书 31 章全是它），`accepted*` 为兼容旧数据。
+COMMITTED_STATUSES = frozenset({
+    "accepted", "chapter_accepted", "committed", "chapter_committed",
+})
+
+# ── 漂移方向与处置建议 ────────────────────────────────────────────────
+#
+# 为什么需要方向：`ssot verify` 报「漂移」时，两种原因的处置**完全相反**。
+# 行业结论是「不要用 rebuild 修写侧 bug」——rebuild 只重建读模型，写侧写坏的
+# 事件会被忠实重现。更糟的一种：`state` 里有投影、事件日志却没有对应事件时，
+# rebuild 会把这些投影**删掉**（它只按事件重建）。把这条约束只写在文档里，
+# 模型/人看到漂移最自然的动作仍然是 rebuild，所以方向必须进结构化输出。
+
+DIRECTION_READ_MODEL_LAGGING = "read_model_lagging"   # 事件有、投影缺 → 重跑投影
+DIRECTION_EVENT_MISSING = "event_missing"             # 投影有、事件缺 → 补事件（rebuild 会删数据）
+DIRECTION_UNKNOWN_EVENT = "unknown_event"             # 事件无法重放 → 升级/补投影
+
+ACTION_RETRY = "retry"
+ACTION_REBUILD = "rebuild"
+ACTION_BACKFILL = "backfill"
+ACTION_UPGRADE = "upgrade"
+
+ACTION_HINTS = {
+    ACTION_RETRY: "projections retry --chapter N（只重跑该章投影，幂等）",
+    ACTION_REBUILD: "ssot rebuild（重放全部事件；仅适用于「投影落后」）",
+    ACTION_BACKFILL: "补事件（backfill）——**rebuild 无法修复，它会删掉这些投影**",
+    ACTION_UPGRADE: "升级事件版本或补 upcaster，再重跑投影",
+}
+
+#: 字段 → (direction, action)。未列出的字段按 read_model_lagging/retry 处理。
+_DRIFT_ROUTING = {
+    "_unknown_events": (DIRECTION_UNKNOWN_EVENT, ACTION_UPGRADE),
+    "progress.chapter_status": (DIRECTION_READ_MODEL_LAGGING, ACTION_RETRY),
+    "foreshadowing": (DIRECTION_READ_MODEL_LAGGING, ACTION_RETRY),
+    "entities_v3": (DIRECTION_READ_MODEL_LAGGING, ACTION_RETRY),
+    "world_rules": (DIRECTION_READ_MODEL_LAGGING, ACTION_RETRY),
+    "reader_promises": (DIRECTION_READ_MODEL_LAGGING, ACTION_RETRY),
+    "artifacts": (DIRECTION_READ_MODEL_LAGGING, ACTION_RETRY),
+    "override_rules": (DIRECTION_READ_MODEL_LAGGING, ACTION_RETRY),
+    "relationships": (DIRECTION_READ_MODEL_LAGGING, ACTION_RETRY),
+}
+
+
+def annotate_direction(drifts: list[dict]) -> list[dict]:
+    """给每条漂移补 `direction` / `action` / `action_hint`。
+
+    显式带了 `direction` 的条目（例如「已提交但无事件」）原样保留——
+    那类检测的判据比字段名更细，不该被字段路由覆盖。
+    """
+    for drift in drifts:
+        if drift.get("direction"):
+            drift.setdefault("action_hint", ACTION_HINTS.get(drift.get("action", ""), ""))
+            continue
+        field = str(drift.get("field") or "")
+        detail = str(drift.get("detail") or "")
+        direction, action = _DRIFT_ROUTING.get(
+            field, (DIRECTION_READ_MODEL_LAGGING, ACTION_RETRY),
+        )
+        # legacy dict 形状是旧版 rebuild 的产物，只有再 rebuild 一次才能变回字符串
+        if "legacy dict" in detail:
+            action = ACTION_REBUILD
+        if drift.get("severity") == "info":
+            # info 不是漂移（例如 entities_v3 已迁到 index.db），不附带行动建议
+            drift.setdefault("direction", "none")
+            drift.setdefault("action", "none")
+            drift.setdefault("action_hint", "")
+            continue
+        drift.setdefault("direction", direction)
+        drift.setdefault("action", action)
+        drift.setdefault("action_hint", ACTION_HINTS.get(action, ""))
+    return drifts
+
+
+def format_verify_report(drifts: list[dict]) -> str:
+    """按方向分组的可读报告。`verify` 的 CLI 与 `--json` 共用同一份数据。"""
+    if not drifts:
+        return "State is consistent with event log."
+
+    lines: list[str] = []
+    real = [d for d in drifts if d.get("severity") != "info"]
+    infos = [d for d in drifts if d.get("severity") == "info"]
+
+    for drift in real:
+        lines.append(
+            f"{str(drift.get('severity', 'warning')).upper()} "
+            f"{drift.get('field', '')}: {drift.get('detail', '')}"
+        )
+        action = drift.get("action") or ""
+        hint = drift.get("action_hint") or ACTION_HINTS.get(action, "")
+        if hint:
+            lines.append(f"    -> 方向 {drift.get('direction')} · 建议 {action}：{hint}")
+
+    for drift in infos:
+        lines.append(f"INFO {drift.get('field', '')}: {drift.get('detail', '')}")
+
+    # 只要出现 event_missing，就把「rebuild 会删数据」这句话放到报告末尾——
+    # 它是这类漂移最容易被忽略的后果，也是 verify 存在的意义。
+    if any(d.get("direction") == DIRECTION_EVENT_MISSING for d in real):
+        lines.append("")
+        lines.append(
+            "[!] 存在 event_missing：这些章在 state.json 里有投影，事件日志里却没有"
+            "对应事件。`ssot rebuild` 会按事件重建，从而**删掉**这些投影——"
+            "请先补事件，不要 rebuild。"
+        )
+    return "\n".join(lines)
+
+
 def verify_consistency(project_root: Path) -> list[dict]:
     """Compare state.json projection against event log. Returns list of drifts."""
     drifts = []
@@ -1059,7 +1167,7 @@ def verify_consistency(project_root: Path) -> list[dict]:
 
     if not drifts:
         drifts.append({"severity": "info", "detail": "State is consistent with event log."})
-    return drifts
+    return annotate_direction(drifts)
 
 
 # ── CLI ───────────────────────────────────────────────────────────────
@@ -1070,9 +1178,10 @@ def cmd_ssot(args) -> int:
 
     if args.action == "verify":
         drifts = verify_consistency(project_root)
-        for d in drifts:
-            sev = d["severity"].upper()
-            print(f"{sev} {d.get('field', '')}: {d['detail']}")
+        if getattr(args, "json", False):
+            print(json.dumps(drifts, ensure_ascii=False, indent=2))
+        else:
+            print(format_verify_report(drifts))
         return 0 if all(d["severity"] == "info" for d in drifts) else 1
 
     if args.action == "rebuild":
@@ -1115,7 +1224,9 @@ def main():
     ap.add_argument("--project-root", required=True, help="Book project root")
     sub = ap.add_subparsers(dest="action", required=True)
 
-    sub.add_parser("verify", help="Check state.json consistency against event log")
+    p_verify = sub.add_parser("verify", help="Check state.json consistency against event log")
+    p_verify.add_argument("--json", action="store_true",
+                          help="输出结构化漂移列表（含 direction/action）")
     sub.add_parser("rebuild", help="Rebuild state.json from event log")
     p_events = sub.add_parser("events", help="Read event log")
     p_events.add_argument("--event-type", help="Filter by event type")

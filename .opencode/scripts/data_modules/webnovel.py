@@ -752,7 +752,9 @@ def main() -> None:
     # ssot — single source of truth enforcer
     p_ssot = sub.add_parser("ssot", help="SSOT 真理源管理（事件日志/投影重建/一致性校验）")
     p_ssot_sub = p_ssot.add_subparsers(dest="ssot_action")
-    p_ssot_sub.add_parser("verify", help="校验 state.json 与事件日志一致性")
+    ssot_verify = p_ssot_sub.add_parser("verify", help="校验 state.json 与事件日志一致性")
+    ssot_verify.add_argument("--json", action="store_true",
+                             help="输出结构化漂移列表（含 direction/action/action_hint）")
     p_ssot_sub.add_parser("rebuild", help="从事件日志重建 state.json")
     ssot_events = p_ssot_sub.add_parser("events", help="读取事件日志")
     ssot_events.add_argument("--event-type", help="按事件类型过滤")
@@ -1044,6 +1046,8 @@ def main() -> None:
 
     if tool == "ssot":
         return_args = [*forward_args, args.ssot_action]
+        if getattr(args, "json", False):
+            return_args.append("--json")
         if hasattr(args, "event_type") and args.event_type:
             return_args.extend(["--event-type", args.event_type])
         if hasattr(args, "chapter") and args.chapter:
