@@ -1,22 +1,17 @@
 {
-  "version": "v4.6.3",
+  "version": "v4.6.3-20261205.1453",
   "tag": "v4.6.3",
-  "updated": "2026-12-04T16:58:11Z",
+  "updated": "2026-12-05T14:53:11Z",
   "changelog": [
     {
-      "hash": "d7dd28d",
+      "hash": "f39904b",
       "type": "fix(cli)",
-      "message": "fix(cli): \u76f4\u8dd1\u811a\u672c\u542f\u7528 UTF-8 stdio + GBK \u5b89\u5168\u56de\u5f52\u6d4b\u8bd5"
+      "message": "fix(cli): emoji \u5728\u975e Windows \u73af\u5883\u4e0d\u518d\u5d29\uff08stdio errors=replace\uff09"
     },
     {
-      "hash": "2520286",
+      "hash": "9983620",
       "type": "chore",
-      "message": "chore: release v4.6.2 [skip ci]"
-    },
-    {
-      "hash": "61d7c68",
-      "type": "chore",
-      "message": "chore: update manifest to v4.6.1-20261204.1641 [skip ci]"
+      "message": "chore: release v4.6.3 [skip ci]"
     }
   ],
   "files": {
@@ -1477,8 +1472,8 @@
       "size": 4527
     },
     ".opencode/scripts/data_modules/tests/test_npm_uninstall_guard.py": {
-      "sha256": "bed074c2d91e2fa74d2e4263b42ab66598a14a6226ff542b393adef0012e16d5",
-      "size": 4139
+      "sha256": "6d1bbcbb0e2c48a3722828f6f487be968cda0e7f4ecf42b4306abc7b9361a2f5",
+      "size": 4368
     },
     ".opencode/scripts/data_modules/tests/test_observer_free_text_events.py": {
       "sha256": "02856faff50c2080a29ac0cbdb87b85abca3c21719ad5c983d1babee82c39b0b",
@@ -1833,8 +1828,8 @@
       "size": 9978
     },
     ".opencode/scripts/data_modules/webnovel.py": {
-      "sha256": "7b5ac9553cc43684656ab48fc2d78901e3d6f74502ca10308213547c4246ab7b",
-      "size": 50798
+      "sha256": "6eb945fec64a0ba74ee36fe79237e26955b8503fd5a51ba5c502b905e8e4a1a3",
+      "size": 51013
     },
     ".opencode/scripts/data_modules/workflow_checkpoint.py": {
       "sha256": "d4313980a6478f29b9acf12fcfd8ec1f706ddf9c21f42e4400660f034e2128ef",
@@ -1997,8 +1992,8 @@
       "size": 2245
     },
     ".opencode/scripts/runtime_compat.py": {
-      "sha256": "974dcf2149eaa3240c2971b54579b62a01e4cad0c36c85e418e542c9e16c2c79",
-      "size": 2727
+      "sha256": "c3fad35591b441d31c122c64b877df06a2ee921f98354d2a519975219543b7ee",
+      "size": 4324
     },
     ".opencode/scripts/security_utils.py": {
       "sha256": "7c1578dbad9ab8729bf85bd464668a1c1634e33477934ce962c9d3ea8532470c",
@@ -2049,8 +2044,8 @@
       "size": 8794
     },
     ".opencode/scripts/webnovel.py": {
-      "sha256": "d69abb2563c62f9da97ac9c368cf9cef66806f13685cff0a20049b5add5dc835",
-      "size": 3168
+      "sha256": "417cfe43b32fa02641a8fdd27642733d75cad7ec5d0e4ef4df462221d7334c2b",
+      "size": 3219
     },
     ".opencode/skills/webnovel-dashboard/SKILL.md": {
       "sha256": "f412362bcf2416d1f30b719adbe02cf02aff9b4a818c8bf3fa33228766c474ca",
