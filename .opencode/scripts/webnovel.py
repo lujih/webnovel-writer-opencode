@@ -33,7 +33,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from runtime_compat import enable_windows_utf8_stdio
+from runtime_compat import enable_windows_utf8_stdio, harden_stdio_encoding
 
 #: 属于「用户可修复」的错误类型。新增类型前先想清楚：这是使用者的问题，
 #: 还是代码的问题？只有前者才该被美化。
@@ -81,4 +81,5 @@ def main() -> int:
 
 if __name__ == "__main__":
     enable_windows_utf8_stdio(skip_in_pytest=True)
+    harden_stdio_encoding()
     sys.exit(main())

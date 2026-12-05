@@ -123,8 +123,11 @@ def _run_data_module(module: str, argv: list[str]) -> int:
         from .cli_output import has_error, reset_error_state
     except ImportError:  # __main__ / sys.path 直跑
         from cli_output import has_error, reset_error_state
-    from runtime_compat import enable_windows_utf8_stdio
+    from runtime_compat import enable_windows_utf8_stdio, harden_stdio_encoding
     enable_windows_utf8_stdio(skip_in_pytest=True)
+    # 不可编码字符降级为 `?`，不再让整条命令因一个 emoji 崩掉
+    # （pytest/Linux 下 enable_windows_utf8_stdio 不生效，这是兜底）
+    harden_stdio_encoding()
     mod = importlib.import_module(f"data_modules.{module}")
     main = getattr(mod, "main", None)
     if not callable(main):

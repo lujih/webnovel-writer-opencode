@@ -503,3 +503,21 @@ if (mirror) { rmSync(agents); rmSync(claude); }          // AGENTS==CLAUDE 时�
 **新增 `test_cli_gbk_safety.py`（7 例）**：用 `PYTHONIOENCODING=gbk` 起子进程跑 `ssot verify` / `ssot verify --json` / `run-log list` / `changes audit` / `canon list` / `status` / `where`，断言不出现 `UnicodeEncodeError` 或 `codec can't encode`。全部通过——说明只读命令在 GBK 下是安全的。
 
 **连带修**：`test_chapter_rename.py` 的子进程解码改为显式 `encoding="utf-8"`。加了 `enable_windows_utf8_stdio()` 后脚本输出**确定是 UTF-8**，测试若仍按默认（GBK）解码就会 mismatch——这不是"为了让测试变绿而改测试"，而是产品编码契约变了、断言要跟上。
+
+### 12.4 CI（Linux）失败排查：help 失效时 emoji 会崩
+
+CI 报「测试全红」，本地全绿。定位到两类**只在 CI 成立**的条件：
+
+1. **`enable_windows_utf8_stdio()` 在非 Windows 直接 `return False`**，且 pytest 下还有 `skip_in_pytest`。于是 Linux CI 上它**从不生效**，而项目里 380 处 emoji 会 `UnicodeEncodeError`。
+   实测（`PYTHONIOENCODING=gbk` + `PYTEST_CURRENT_TEST=1` 跑 `changes audit`）：
+   ```
+   UnicodeEncodeError: 'gbk' codec can't encode character '\u26a0'
+   ```
+   **修复**：新增 `runtime_compat.harden_stdio_encoding()`——把 stdout/stderr 的 `errors` 设为 `replace`，不可编码字符降级为 `?`。在两个 CLI 入口都调用（`data_modules/webnovel.py` 与薄入口 `scripts/webnovel.py`）。
+   这是**根治**而非绕过：emoji 显示成 `?`、命令跑完、结果正确，比 traceback 好。中文与 ASCII 完全不受影响。
+
+2. **`test_npm_uninstall_guard` 的 file URI 拼接**：手工拼 `"file:///" + path` 在 Linux 上得到 `file:////home/...`（四个斜杠）。改用 `Path.as_uri()`，两平台都正确。
+
+修完后模拟 Linux 路径复测：`changes audit` 输出 emoji 变 `??`、exit 0、不再崩。
+
+**教训**：`enable_windows_utf8_stdio` 的名字就写明了只对 Windows 生效，但代码里 380 处 emoji 默认"总有人会帮我转码"。这类**跨平台隐式依赖**只在别的平台上暴露，本地怎么跑都绿。

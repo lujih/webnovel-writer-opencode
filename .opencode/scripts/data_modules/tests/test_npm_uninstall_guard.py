@@ -44,8 +44,11 @@ pytestmark = pytest.mark.skipif(_node() is None, reason="需要 node")
 
 def _call_guard(path: Path) -> bool:
     """在 node 里 import 守卫函数并调用它。"""
+    # 用 Path.as_uri() 而不是手工拼 "file:///"+路径：
+    # Linux 上路径本身以 "/" 开头，手工拼会得到 file:////home/...（四个斜杠），
+    # node 的 import() 未必容忍。as_uri() 在两种平台上都给出正确形式。
     script = (
-        "import('file:///" + str(UNINSTALL_JS).replace("\\", "/") + "')"
+        f"import({UNINSTALL_JS.as_uri()!r})"
         ".then(m => { process.stdout.write(String(m.isSourceCheckout(process.argv[1]))) })"
     )
     result = subprocess.run(

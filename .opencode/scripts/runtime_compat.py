@@ -45,6 +45,43 @@ _WIN_POSIX_DRIVE_RE = re.compile(r"^/(?P<drive>[a-zA-Z])/(?P<rest>.*)$")
 _WIN_WSL_MNT_DRIVE_RE = re.compile(r"^/mnt/(?P<drive>[a-zA-Z])/(?P<rest>.*)$")
 
 
+def harden_stdio_encoding() -> bool:
+    """把 stdout/stderr 的**错误处理**设为 `replace`，让不可编码字符降级为 `?`。
+
+    ## 为什么需要
+
+    项目里大量用 emoji 做状态标记（`✅` 73 处、`❌` 64 处、`⚠️` 127 处）。
+    `enable_windows_utf8_stdio()` 会在 Windows 上把 stdio 切到 UTF-8，
+    所以真实使用通常不崩；但它有两个盲区：
+
+    1. `pytest` 环境下会被 `skip_in_pytest` 跳过（CI 正是这种场景）；
+    2. **非 Windows 平台直接 return False**——而 Linux 上若 `PYTHONIOENCODING`
+       被设成 gbk（或终端是其它窄编码），emoji 同样编不出来。
+
+    两种情况下 `print("⚠️ ...")` 会抛 `UnicodeEncodeError`，**整条命令挂掉**，
+    用户看到的只是 traceback。
+
+    `errors="replace"` 只影响"编不出来的字符"，中文与 ASCII 完全不受影响——
+    即：emoji 会显示成 `?`，但命令跑完、结果正确。这比崩溃好得多。
+
+    Returns:
+        True 表示至少设置了一侧；False 表示两侧都不可设置（例如被测试框架捕获）。
+    """
+    applied = False
+    for stream_name in ("stdout", "stderr"):
+        stream = getattr(sys, stream_name, None)
+        reconfigure = getattr(stream, "reconfigure", None)
+        if not callable(reconfigure):
+            continue
+        try:
+            reconfigure(errors="replace")
+            applied = True
+        except (ValueError, OSError):
+            # 已被 detach / 关闭的流：跳过，不影响调用方
+            continue
+    return applied
+
+
 def normalize_windows_path(value: Union[str, Path, None]) -> Path:
     """将 Windows 上常见的 POSIX 风格路径规范化为 Windows 盘符路径。
 
