@@ -1,7 +1,7 @@
 {
-  "version": "v4.6.3-20261205.1453",
-  "tag": "v4.6.3",
-  "updated": "2026-12-05T14:53:11Z",
+  "version": "v4.6.4",
+  "tag": "v4.6.4",
+  "updated": "2026-12-05T14:53:25Z",
   "changelog": [
     {
       "hash": "f39904b",
@@ -12,6 +12,11 @@
       "hash": "9983620",
       "type": "chore",
       "message": "chore: release v4.6.3 [skip ci]"
+    },
+    {
+      "hash": "6fbba6f",
+      "type": "chore",
+      "message": "chore: update manifest to v4.6.2-20261204.1657 [skip ci]"
     }
   ],
   "files": {
