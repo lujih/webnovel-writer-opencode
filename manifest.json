@@ -1,22 +1,17 @@
 {
-  "version": "v4.6.5",
+  "version": "v4.6.5-20261212.1501",
   "tag": "v4.6.5",
-  "updated": "2026-12-12T14:54:44Z",
+  "updated": "2026-12-12T15:01:08Z",
   "changelog": [
     {
-      "hash": "760f568",
-      "type": "fix",
-      "message": "fix: \u4fee\u590d issues #26\u2013#30\uff08\u4e94\u5904\u300c\u4ea7\u7269\u4e0e\u4e0b\u6e38\u5408\u540c\u5bf9\u4e0d\u4e0a\u300d\uff09"
+      "hash": "ae84c6b",
+      "type": "test(guard)",
+      "message": "test(guard): \u9489\u4f4f issue #31 \u7684\u53ea\u8bfb\u547d\u4ee4\u4e0d\u88ab\u8bef\u62e6"
     },
     {
-      "hash": "43eb262",
+      "hash": "643b033",
       "type": "chore",
-      "message": "chore: release v4.6.4 [skip ci]"
-    },
-    {
-      "hash": "c705c85",
-      "type": "chore",
-      "message": "chore: update manifest to v4.6.3-20261205.1453 [skip ci]"
+      "message": "chore: release v4.6.5 [skip ci]"
     }
   ],
   "files": {
@@ -1821,8 +1816,8 @@
       "size": 6970
     },
     ".opencode/scripts/data_modules/tests/test_write_guard_plugin.py": {
-      "sha256": "ccfa2d486d995110692e0a12fc27e9052ad27d1e41055f1560e187c356774d18",
-      "size": 16827
+      "sha256": "d9be8720a38e6ab2cc9d8da25280639bb77ab70140a8e790eeeb74e2876d7faf",
+      "size": 17502
     },
     ".opencode/scripts/data_modules/tests/test_writing_checklist_completion.py": {
       "sha256": "8ffb7ec37f00619047088f60fa530939795d54b0afa8d3c4d6a4b19aba094d26",
