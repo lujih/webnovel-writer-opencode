@@ -1,22 +1,17 @@
 {
-  "version": "v4.6.4",
+  "version": "v4.6.4-20261212.1454",
   "tag": "v4.6.4",
-  "updated": "2026-12-05T14:53:25Z",
+  "updated": "2026-12-12T14:54:29Z",
   "changelog": [
     {
-      "hash": "f39904b",
-      "type": "fix(cli)",
-      "message": "fix(cli): emoji \u5728\u975e Windows \u73af\u5883\u4e0d\u518d\u5d29\uff08stdio errors=replace\uff09"
+      "hash": "760f568",
+      "type": "fix",
+      "message": "fix: \u4fee\u590d issues #26\u2013#30\uff08\u4e94\u5904\u300c\u4ea7\u7269\u4e0e\u4e0b\u6e38\u5408\u540c\u5bf9\u4e0d\u4e0a\u300d\uff09"
     },
     {
-      "hash": "9983620",
+      "hash": "43eb262",
       "type": "chore",
-      "message": "chore: release v4.6.3 [skip ci]"
-    },
-    {
-      "hash": "6fbba6f",
-      "type": "chore",
-      "message": "chore: update manifest to v4.6.2-20261204.1657 [skip ci]"
+      "message": "chore: release v4.6.4 [skip ci]"
     }
   ],
   "files": {
@@ -689,8 +684,8 @@
       "size": 3437
     },
     ".opencode/scripts/chapter_outline_loader.py": {
-      "sha256": "d841658706c00582116da7940bc0275f5f6307d24a8e7d9f4cd3a6c1e92634b3",
-      "size": 13284
+      "sha256": "634e11388dd9578e92960a007c9873e659c0a5dcd766e32bc9978f0ed3effc80",
+      "size": 14616
     },
     ".opencode/scripts/chapter_paths.py": {
       "sha256": "fa3135908f84d8e46ace261a70090233fd03ce73aad6027f07da3d2bce91d37c",
@@ -725,8 +720,8 @@
       "size": 10892
     },
     ".opencode/scripts/data_modules/chapter_commit_schema.py": {
-      "sha256": "d6e36ff413c0602218d63e6e307f9e121c62c85168492ef57aa12770f18958cc",
-      "size": 11630
+      "sha256": "7983df498150b583cdcc786d68ec7c165cfd84d5bce63cd2e0ef69ae289be704",
+      "size": 13943
     },
     ".opencode/scripts/data_modules/chapter_commit_service.py": {
       "sha256": "e636675f31b38e0c20f972a512c85fde7a89d5b43b96fbd80fa991bd5a18c41c",
@@ -917,8 +912,8 @@
       "size": 2360
     },
     ".opencode/scripts/data_modules/observer_settler.py": {
-      "sha256": "8df75efa2466485b3e57e2ea8c650b728f5b2d3402bcd1e91cb958dd6cd43fcd",
-      "size": 32371
+      "sha256": "28d829042f10dd603a14506fbc96aea3d7f45d1f9c75f170057943c40c7809ad",
+      "size": 33244
     },
     ".opencode/scripts/data_modules/orchestrate.py": {
       "sha256": "31affe870dfa1a024394659a46cf4b4c33585f802dbbe40d3418e98081bedcf1",
@@ -981,8 +976,8 @@
       "size": 21853
     },
     ".opencode/scripts/data_modules/ssot_enforcer.py": {
-      "sha256": "1263b74a090d4573624a65dfbd0625e0f5324d8d4ce54c0c9c7159aca11e2cba",
-      "size": 56381
+      "sha256": "a63bf6ba04e966230ff550ed63117429f8a98bf3d29047afd2d8a21a377b812a",
+      "size": 58590
     },
     ".opencode/scripts/data_modules/state_change_log.py": {
       "sha256": "0971f7c417a255901c2d7a7d45c3e8bf31bd29e484978db0261ff4923acd12f1",
@@ -1392,6 +1387,10 @@
       "sha256": "24a13a8267763478b42a23077dfd17f8a4ce83d6583120bc1e4c6cf6513ce501",
       "size": 12072
     },
+    ".opencode/scripts/data_modules/tests/test_issues_26_to_30.py": {
+      "sha256": "2aa769d175efcf4a91cb976eb51dd19d09c0fe7c5869530bb0858dff72219d49",
+      "size": 8748
+    },
     ".opencode/scripts/data_modules/tests/test_knowledge_query.py": {
       "sha256": "08375d0f5ba7d84145f0330abe654c26388d89d837b54a1a9a7063479f03c958",
       "size": 3823
@@ -1693,8 +1692,8 @@
       "size": 14126
     },
     ".opencode/scripts/data_modules/tests/test_ssot_verify_direction.py": {
-      "sha256": "c50e9d31341fa0af9e0d2527aa6321f3d8bfe503c7e26648a683f30d39e070de",
-      "size": 6476
+      "sha256": "de0cb72f6f1a168e63b7a4527ccb971680f3a1a730dc7b634c3b876fb304ec76",
+      "size": 6669
     },
     ".opencode/scripts/data_modules/tests/test_ssot_verify_shape_aware.py": {
       "sha256": "bd13e976e75594011708cb1c6d06183fddc146bf38a837c13aa194082bf0343e",
@@ -2021,8 +2020,8 @@
       "size": 1181
     },
     ".opencode/scripts/story_system.py": {
-      "sha256": "b2ea7ebf857952efd2d60052f2ea17181dfa05f01c391667629f41274d9e137f",
-      "size": 4331
+      "sha256": "3fc03a5f455eb4f64141a30c20b2b75d0a417ce4014cc044e6a493f25a107a72",
+      "size": 4679
     },
     ".opencode/scripts/tests/__init__.py": {
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
