@@ -65,6 +65,21 @@ CASES = [
     ("write", {"path": "正文/第001章.md"}, "allowed"),
     ("read", {"path": ".webnovel/state.json"}, "allowed"),
     ("bash", {"command": "python .opencode/scripts/webnovel.py ssot verify"}, "allowed"),
+    # issue #31：只读的 python -c 仅因文本里出现受保护路径就被拦。判据是
+    # 「含受保护路径 **且** 有写意图」，这里两者缺一（没有重定向、没有
+    # open(...,'w')/write_text），必须放行。
+    ("bash", {"command": (
+        'python3 -c "\n'
+        "import json,pathlib\n"
+        "s=json.loads(pathlib.Path('.webnovel/state.json')"
+        ".read_text(encoding='utf-8'))\n"
+        "print(s.get('progress'))\n"
+        '"'
+    )}, "allowed"),
+    # 反向：同样的路径 + 真写意图（重定向）仍要拦
+    ("bash", {"command": (
+        'python3 -c "print(1)" > .webnovel/state.json'
+    )}, "blocked"),
 ]
 
 
