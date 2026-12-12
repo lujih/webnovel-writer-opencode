@@ -144,11 +144,60 @@ def _coerce_blocking_count(value: Any) -> int:
 
 
 class ReviewResult(CommitArtifactModel):
+    """审查产物的提交侧合同。
+
+    ## `blocking_count` 为什么不再必需
+
+    reviewer 子代理是**手写 JSON** 的（`reviewer.md` 的 schema 里只有
+    `chapter` / `issues` / `summary`），不会经过 `review_schema.ReviewResult.to_dict()`
+    那个序列化路径。于是 `blocking_count` 常常缺失，而它此前是
+    `required_top_level_fields` → precommit 门禁报
+    `review_result missing required top-level fields: blocking_count`
+    **阻断整章**（issue #29）。
+
+    缺字段不等于"有问题"：真正决定阻断的是 issues 列表。这里改为
+    **缺失时从 issues 推导**（`blocking: true` 的条数），与
+    `review_schema.ReviewResult.blocking_count` 的
+    `max(声明值, 推导值)` 取向一致——推导只往上抬，不会把已有的阻断抹掉。
+    """
+
     artifact_name: ClassVar[str] = "review_result"
     wrapper_key: ClassVar[str | None] = "review"
-    required_top_level_fields: ClassVar[tuple[str, ...]] = ("blocking_count",)
+    #: 不再要求顶层 `blocking_count`；缺失时由 `derive_blocking_count` 补。
+    required_top_level_fields: ClassVar[tuple[str, ...]] = ()
 
-    blocking_count: int = Field(ge=0)
+    blocking_count: int = Field(default=0, ge=0)
+
+    @model_validator(mode="before")
+    @classmethod
+    def derive_blocking_count(cls, value: Any) -> Any:
+        """缺 `blocking_count` 时从 issues 里数 `blocking` 为真的条数。
+
+        只处理"完全缺失"的情形：模型显式给了值（哪怕是 0）就尊重它，
+        与 `_coerce_blocking_count` 的归一逻辑分工明确。
+        """
+        if not isinstance(value, dict):
+            return value
+        # 不能因为放宽了 blocking_count 就让**任意对象**都算合法审查产物：
+        # 至少要有 issues（列表）或显式 blocking_count，否则那不是审查结果。
+        if "blocking_count" not in value and "issues" not in value:
+            raise ValueError(
+                "review_result 至少需要 issues 或 blocking_count 之一"
+            )
+        if "blocking_count" in value:
+            return value
+        issues = value.get("issues")
+        derived = 0
+        if isinstance(issues, list):
+            for item in issues:
+                if not isinstance(item, dict):
+                    continue
+                flag = item.get("blocking")
+                if flag is True or flag == 1:
+                    derived += 1
+                elif isinstance(flag, str) and flag.strip().lower() in {"true", "yes", "1"}:
+                    derived += 1
+        return {**value, "blocking_count": derived}
 
     @field_validator("blocking_count", mode="before")
     @classmethod

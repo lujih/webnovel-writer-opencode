@@ -88,11 +88,16 @@ def main() -> None:
         parser.exit(2, f"error: {exc}\n")
 
     if args.persist:
-        # 确保章节合同始终包含预期字段（复制后填充，避免污染 engine 原始 dict）
-        chapter_payload = dict(contract.get("chapter_brief") or {})
-        chapter_payload.setdefault("forbidden_zones", [])
-        chapter_payload.setdefault("style_guide", {})
-        chapter_payload.setdefault("ooc_warnings", [])
+        # 无 `--chapter` 时**不能**传空 dict：`persist_story_seed` 内部会读
+        # `chapter_payload["meta"]`，空 dict 会抛 `KeyError: 'meta'`（issue #28）。
+        # 它的签名已允许 None，语义正是「这次只持久化项目级种子」。
+        chapter_payload = None
+        if args.chapter:
+            # 确保章节合同始终包含预期字段（复制后填充，避免污染 engine 原始 dict）
+            chapter_payload = dict(contract.get("chapter_brief") or {})
+            chapter_payload.setdefault("forbidden_zones", [])
+            chapter_payload.setdefault("style_guide", {})
+            chapter_payload.setdefault("ooc_warnings", [])
         persist_story_seed(
             project_root=project_root,
             master_payload=contract["master_setting"],

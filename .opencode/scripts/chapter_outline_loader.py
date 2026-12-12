@@ -177,6 +177,17 @@ _PLOT_SECTION_FIELD_MAP = {
     "cbn": "cbn",
     "cpns": "cpns",
     "cen": "cen",
+    # `webnovel-plan/SKILL.md` 的文档写法带中文前缀与括号（issue #26）：
+    # 只认裸 `CBN：` 会让按文档写的大纲解析出空结构。
+    "章节起点（CBN）": "cbn",
+    "章节起点(CBN)": "cbn",
+    "章节起点": "cbn",
+    "推进节点（CPNs）": "cpns",
+    "推进节点(CPNs)": "cpns",
+    "推进节点": "cpns",
+    "章节终点（CEN）": "cen",
+    "章节终点(CEN)": "cen",
+    "章节终点": "cen",
     "必须覆盖节点": "mandatory_nodes",
     "本章禁区": "prohibitions",
 }
@@ -217,6 +228,15 @@ _DIRECTIVE_FIELD_MAP = {
     "cbn": "cbn",
     "cpns": "cpns",
     "cen": "cen",
+    "章节起点（CBN）": "cbn",
+    "章节起点(CBN)": "cbn",
+    "章节起点": "cbn",
+    "推进节点（CPNs）": "cpns",
+    "推进节点(CPNs)": "cpns",
+    "推进节点": "cpns",
+    "章节终点（CEN）": "cen",
+    "章节终点(CEN)": "cen",
+    "章节终点": "cen",
     "必须覆盖节点": "must_cover_nodes",
     "本章禁区": "forbidden_zones",
     "章末未闭合问题": "chapter_end_open_question",
@@ -242,6 +262,9 @@ def _clean_plot_line(line: str) -> str:
     text = str(line or "").strip()
     text = re.sub(r"^[\-\*•]+\s*", "", text)
     text = re.sub(r"^\d+[\.、]\s*", "", text)
+    # `**目标**：...` -> `目标：...`（Markdown 加粗是文档里的常见写法，issue #26）。
+    # 只归一「整段被 ** ** 包住且紧跟冒号」的形式，避免误伤正文里的强调。
+    text = re.sub(r"^\*\*(.+?)\*\*\s*[：:]", r"\1：", text)
     return text.strip()
 
 
@@ -266,11 +289,17 @@ def _append_plot_value(target: Dict[str, Any], field: str, value: str) -> None:
         target[field] = value
 
 
-def _split_directive_values(value: str) -> list[str]:
+def _split_directive_values(value: str, field: str = "") -> list[str]:
+    """把一行值拆成多条。
+
+    `cpns` **不按 `|` 拆**：结构化节点本身就是 `主体 | 动作 | 对象`，
+    按竖线拆会把一个节点切成三截（issue #26）。其余字段仍按标点拆。
+    """
     text = _clean_plot_line(value)
     if not text:
         return []
-    return [part.strip() for part in re.split(r"[、,，；;|]+", text) if part.strip()]
+    pattern = r"[、,，；;]+" if field == "cpns" else r"[、,，；;|]+"
+    return [part.strip() for part in re.split(pattern, text) if part.strip()]
 
 
 def _append_directive_value(target: Dict[str, Any], field: str, value: str) -> None:
@@ -279,7 +308,7 @@ def _append_directive_value(target: Dict[str, Any], field: str, value: str) -> N
         return
     if field in _DIRECTIVE_LIST_FIELDS:
         target.setdefault(field, [])
-        for item in _split_directive_values(value) or [value]:
+        for item in _split_directive_values(value, field) or [value]:
             if item not in target[field]:
                 target[field].append(item)
         return

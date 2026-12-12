@@ -927,7 +927,11 @@ ACTION_HINTS = {
 _DRIFT_ROUTING = {
     "_unknown_events": (DIRECTION_UNKNOWN_EVENT, ACTION_UPGRADE),
     "progress.chapter_status": (DIRECTION_READ_MODEL_LAGGING, ACTION_RETRY),
-    "foreshadowing": (DIRECTION_READ_MODEL_LAGGING, ACTION_RETRY),
+    # foreshadowing 是**跨章累积**字段：`_apply_foreshadowing` 只应用当前章的
+    # open_loop 事件，单章 `retry` 补不齐历史差额。所以建议直接 rebuild
+    # （它重放全部事件重建 plot_threads，且 `_SPECIAL_MERGE_FIELDS` 会保留
+    # 该字段的其它子键）。issue #30 的抱怨正是「retry 了但警告依旧」。
+    "foreshadowing": (DIRECTION_READ_MODEL_LAGGING, ACTION_REBUILD),
     "entities_v3": (DIRECTION_READ_MODEL_LAGGING, ACTION_RETRY),
     "world_rules": (DIRECTION_READ_MODEL_LAGGING, ACTION_RETRY),
     "reader_promises": (DIRECTION_READ_MODEL_LAGGING, ACTION_RETRY),
@@ -999,6 +1003,19 @@ def format_verify_report(drifts: list[dict]) -> str:
             "请先补事件，不要 rebuild。"
         )
     return "\n".join(lines)
+
+
+def _count_foreshadowing(state: dict) -> int:
+    """伏笔条数：`plot_threads.foreshadowing` 优先，兼容顶层 legacy 字段。"""
+    if not isinstance(state, dict):
+        return 0
+    threads = state.get("plot_threads")
+    if isinstance(threads, dict):
+        nested = threads.get("foreshadowing")
+        if isinstance(nested, list) and nested:
+            return len(nested)
+    top = state.get("foreshadowing")
+    return len(top) if isinstance(top, list) else 0
 
 
 def verify_consistency(project_root: Path) -> list[dict]:
@@ -1090,8 +1107,13 @@ def verify_consistency(project_root: Path) -> list[dict]:
 
     # Compare foreshadowing count（多报少不报：顶层孤儿闭合合法——
     # created 无顶层条目而 closed 补了，如 凡尘之舞 顶层 26 vs 27）
-    actual_fs = len(actual_state.get("foreshadowing") or [])
-    expected_fs = len(expected.get("foreshadowing") or [])
+    # foreshadowing 的**权威位置是 `plot_threads.foreshadowing`**：
+    # `state_projection_writer._apply_foreshadowing()` 只写嵌套那份，顶层
+    # `foreshadowing` 是 legacy 形状。此前只读顶层 → 真书恒报
+    # 「State has 0 loops, event log projects 12」，而 retry 修不了它
+    # （因为字段根本不在那个位置，issue #30）。
+    actual_fs = _count_foreshadowing(actual_state)
+    expected_fs = _count_foreshadowing(expected)
     if expected_fs > actual_fs:
         drifts.append({
             "severity": "warning",
@@ -1145,9 +1167,27 @@ def verify_consistency(project_root: Path) -> list[dict]:
         })
 
     # Compare collection counts for fields rebuild_state_json now produces
+    # 这些字段**不由 state 投影持久化**：`state_projection_writer` 只写
+    # `plot_threads.foreshadowing`，而 `world_rules` / `reader_promises` 是
+    # `rebuild_state_json` 回放时临时产出的视图。state.json 里没有它们不是
+    # 漂移——此前按 warning 报，`projections retry` 永远修不掉（issue #30）。
+    _EVENT_ONLY_FIELDS = frozenset({"world_rules", "reader_promises"})
+
     for field in ("relationships", "world_rules", "reader_promises", "artifacts", "override_rules"):
         actual_val = actual_state.get(field)
         expected_val = expected.get(field)
+        if field in _EVENT_ONLY_FIELDS and actual_val is None:
+            if expected_val:
+                drifts.append({
+                    "severity": "info",
+                    "field": field,
+                    "expected_count": len(expected_val or []),
+                    "detail": (
+                        f"state.json 不持久化 {field}（由事件回放产出，权威视图在投影/查询侧）；"
+                        f"事件可回放 {len(expected_val or [])} 条，不视为漂移"
+                    ),
+                })
+            continue
         # 形状不同则计数不可比：真实项目的 relationships 是按角色/关系名分组的
         # dict（update_state.py 写入），而回放按事件产出边 list。拿 dict 的键数
         # 去比 list 的行数是在比「角色数」和「边数」两个不同的量，会让健康项目

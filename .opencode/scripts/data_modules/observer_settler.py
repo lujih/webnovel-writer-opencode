@@ -668,7 +668,25 @@ def settle(raw_facts_path: Path, project_root: Path, chapter: int) -> dict:
             unparsed_lines[:5],
         )
 
-    entities_appeared = list({e["subject"] for e in validated})
+    # `entities_appeared` 必须是**对象数组**：`chapter_commit_schema.ExtractionResult`
+    # 的该字段声明为 `list[dict]`，此前这里输出的是字符串数组，导致 precommit
+    # 门禁每章都报 `extraction_result.entities_appeared[0] must be a JSON object`
+    # 并阻断整章提交（issue #27）。
+    entities_appeared: list[dict] = []
+    seen_subjects: set[str] = set()
+    for evt in validated:
+        subject = str(evt.get("subject") or "").strip()
+        if not subject or subject in seen_subjects:
+            continue
+        seen_subjects.add(subject)
+        info = known.get(subject) or {}
+        entities_appeared.append({
+            "id": subject,
+            # 已知实体带上类型；未知的显式写"未知"而不是猜
+            "type": str(info.get("entity_type") or info.get("type") or "未知"),
+            "mentions": [subject],
+            "confidence": 1.0,
+        })
 
     # 从 accepted_events 提取 state_deltas 和 entity_deltas
     state_deltas = []

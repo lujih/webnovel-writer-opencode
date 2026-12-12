@@ -88,13 +88,15 @@ class TestReadModelLagging:
         assert lagging, drifts
         assert all(d["action"] in (ACTION_RETRY, ACTION_REBUILD) for d in lagging)
 
-    def test_foreshadowing_gap_routes_to_retry(self, tmp_path):
+    def test_foreshadowing_gap_routes_to_rebuild(self, tmp_path):
+        """foreshadowing 是跨章累积字段：单章 retry 补不齐历史差额（issue #30），
+        所以建议直接 rebuild——它重放全部事件重建 plot_threads。"""
         root = _project(tmp_path)
         _state(root, {"foreshadowing": []})
         _event(root, 1, 1, event_type="open_loop_created")
         drift = next(d for d in verify_consistency(root) if d.get("field") == "foreshadowing")
         assert drift["direction"] == DIRECTION_READ_MODEL_LAGGING
-        assert drift["action"] == ACTION_RETRY
+        assert drift["action"] == ACTION_REBUILD
 
 
 class TestUnknownEvent:
