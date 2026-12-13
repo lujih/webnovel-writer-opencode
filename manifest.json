@@ -1,7 +1,7 @@
 {
-  "version": "v4.6.5-20261213.1504",
-  "tag": "v4.6.5",
-  "updated": "2026-12-13T15:04:42Z",
+  "version": "v4.6.6",
+  "tag": "v4.6.6",
+  "updated": "2026-12-13T15:05:03Z",
   "changelog": [
     {
       "hash": "f745db4",
@@ -12,6 +12,21 @@
       "hash": "e98732d",
       "type": "chore",
       "message": "chore: update manifest to v4.6.5-20261212.1501 [skip ci]"
+    },
+    {
+      "hash": "ae84c6b",
+      "type": "test(guard)",
+      "message": "test(guard): \u9489\u4f4f issue #31 \u7684\u53ea\u8bfb\u547d\u4ee4\u4e0d\u88ab\u8bef\u62e6"
+    },
+    {
+      "hash": "643b033",
+      "type": "chore",
+      "message": "chore: release v4.6.5 [skip ci]"
+    },
+    {
+      "hash": "3e67790",
+      "type": "chore",
+      "message": "chore: update manifest to v4.6.4-20261212.1454 [skip ci]"
     }
   ],
   "files": {
