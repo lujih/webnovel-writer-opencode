@@ -1,17 +1,17 @@
 {
-  "version": "v4.6.5-20261212.1501",
+  "version": "v4.6.5-20261213.1504",
   "tag": "v4.6.5",
-  "updated": "2026-12-12T15:01:08Z",
+  "updated": "2026-12-13T15:04:42Z",
   "changelog": [
     {
-      "hash": "ae84c6b",
-      "type": "test(guard)",
-      "message": "test(guard): \u9489\u4f4f issue #31 \u7684\u53ea\u8bfb\u547d\u4ee4\u4e0d\u88ab\u8bef\u62e6"
+      "hash": "f745db4",
+      "type": "fix",
+      "message": "fix: \u4fee\u590d issues #32 / #33\uff08\u5c0f\u6570\u8de8\u5ea6\u88ab\u622a\u65ad\u3001\u5173\u7cfb\u884c\u5168\u4e22\uff09"
     },
     {
-      "hash": "643b033",
+      "hash": "e98732d",
       "type": "chore",
-      "message": "chore: release v4.6.5 [skip ci]"
+      "message": "chore: update manifest to v4.6.5-20261212.1501 [skip ci]"
     }
   ],
   "files": {
@@ -684,8 +684,8 @@
       "size": 3437
     },
     ".opencode/scripts/chapter_outline_loader.py": {
-      "sha256": "634e11388dd9578e92960a007c9873e659c0a5dcd766e32bc9978f0ed3effc80",
-      "size": 14616
+      "sha256": "a12c3e4ef15e3bb523796fc54c467755bd23b669f91e55dfd5ac1a132de5049d",
+      "size": 14796
     },
     ".opencode/scripts/chapter_paths.py": {
       "sha256": "fa3135908f84d8e46ace261a70090233fd03ce73aad6027f07da3d2bce91d37c",
@@ -912,8 +912,8 @@
       "size": 2360
     },
     ".opencode/scripts/data_modules/observer_settler.py": {
-      "sha256": "28d829042f10dd603a14506fbc96aea3d7f45d1f9c75f170057943c40c7809ad",
-      "size": 33244
+      "sha256": "1672fcdcd3a708e82a6391b547ffd67ddfa040e9746af5f46bd89c964a1d0f0e",
+      "size": 35587
     },
     ".opencode/scripts/data_modules/orchestrate.py": {
       "sha256": "31affe870dfa1a024394659a46cf4b4c33585f802dbbe40d3418e98081bedcf1",
@@ -1390,6 +1390,10 @@
     ".opencode/scripts/data_modules/tests/test_issues_26_to_30.py": {
       "sha256": "2aa769d175efcf4a91cb976eb51dd19d09c0fe7c5869530bb0858dff72219d49",
       "size": 8748
+    },
+    ".opencode/scripts/data_modules/tests/test_issues_32_33.py": {
+      "sha256": "688af39afafad9246f58ef057a2dd89fd3c5e5684121f27d3cacba23ed96e7a2",
+      "size": 6164
     },
     ".opencode/scripts/data_modules/tests/test_knowledge_query.py": {
       "sha256": "08375d0f5ba7d84145f0330abe654c26388d89d837b54a1a9a7063479f03c958",
