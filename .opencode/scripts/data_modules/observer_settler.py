@@ -267,24 +267,59 @@ def _extract_character_state_changes(lines: list[str], known: dict[str, dict], c
     return events
 
 
+#: 关系行的通用形状：`- A ↔ B：<描述>`。箭头也接受 `⇄` / `→`。
+_REL_LINE_RE = re.compile(r"- (.+?)\s*[↔⇄→]\s*(.+?)\s*[：:]\s*(.+)$")
+#: 描述里的「关系从X变为Y」/「从X变为Y」
+# 「关系从X变为Y」与「从X变为Y」都要认：`关系?` 只让 `系` 可选、
+# `关` 仍然必选，于是 `从…变为…` 永远匹配不上（测试当场抓到）。
+_REL_TRANSITION_RE = re.compile(r"(?:关系)?从(.+?)变为(.+)")
+
+
+def _relationship_type_from_text(desc: str) -> str:
+    """从自由描述里取一个关系类型。
+
+    旧实现要求描述**必须以「关系从X变为Y」开头**，于是 observer 实际写出的
+    `李速 ↔ 老陈：从“…”变为“…”` 与 `李速 ↔ 马德彪：新识；…` 全部落进
+    `unparsed_lines`，关系一条都进不了投影（issue #33）。
+    """
+    match = _REL_TRANSITION_RE.search(desc)
+    if match:
+        return match.group(2).strip()
+    # 退化路径：取首个分句（「新识；站长按住他手腕…」→「新识」）
+    for part in re.split(r"[；;，,。！!？?]", desc):
+        candidate = part.strip()
+        if candidate:
+            return candidate[:20]
+    return ""
+
+
 def _extract_relationships(lines: list[str], known: dict[str, dict], chapter: int) -> list[dict]:
     events: list[dict] = []
     for line in lines:
-        m = re.match(r'- (.+?)\s*↔\s*(.+?)\s*：关系从(.+?)变为(.+)', line)
-        if m:
-            a, b, old_rel, new_rel = m.groups()
-            events.append({
-                "event_id": f"evt-ch{chapter:03d}-rel-{len(events):03d}",
-                "chapter": chapter,
-                "event_type": "relationship_changed",
-                "subject": _resolve_entity(a.strip(), known),
-                "payload": {
-                    "from_entity": _resolve_entity(a.strip(), known),
-                    "to_entity": _resolve_entity(b.strip(), known),
-                    "relationship_type": new_rel.strip(),
-                    "description": f"从{old_rel.strip()}变为{new_rel.strip()}",
-                },
-            })
+        m = _REL_LINE_RE.match(line)
+        if not m:
+            continue
+        a, b, desc = (group.strip() for group in m.groups())
+        if not a or not b or not desc:
+            continue
+        rel_type = _relationship_type_from_text(desc)
+        if not rel_type:
+            continue
+        from_entity = _resolve_entity(a, known)
+        to_entity = _resolve_entity(b, known)
+        events.append({
+            "event_id": f"evt-ch{chapter:03d}-rel-{len(events):03d}",
+            "chapter": chapter,
+            "event_type": "relationship_changed",
+            # subject 取「主动方」：下游 state_deltas 用它做主键
+            "subject": from_entity,
+            "payload": {
+                "from_entity": from_entity,
+                "to_entity": to_entity,
+                "relationship_type": rel_type,
+                "description": desc,
+            },
+        })
     return events
 
 
@@ -653,14 +688,25 @@ def settle(raw_facts_path: Path, project_root: Path, chapter: int) -> dict:
 
     validated: list[dict] = []
     dropped = 0
+    dropped_details: list[dict] = []
     for evt in all_events:
         try:
             validated.append(StoryEvent.model_validate(evt).model_dump())
-        except Exception:
+        except Exception as exc:
             dropped += 1
+            # 只数不记原因时，「为什么 22 条全被丢」无从排查（issue #33 的建议③）。
+            # 记下 event_type / subject 与首行错误，供产物里按类型汇总。
+            dropped_details.append({
+                "event_type": str(evt.get("event_type") or "<无 event_type>"),
+                "subject": str(evt.get("subject") or ""),
+                "error": (str(exc).splitlines() or [exc.__class__.__name__])[0][:200],
+            })
     if dropped:
         logger.warning("settler: %d/%d events dropped by Pydantic validation",
                        dropped, len(all_events))
+        for item in dropped_details[:5]:
+            logger.warning("  dropped %s(%s): %s",
+                           item["event_type"], item["subject"], item["error"])
     if unparsed_lines:
         logger.warning(
             "settler: %d 行未能解析成事件（共 %d 行输入）：%s",
@@ -751,6 +797,12 @@ def settle(raw_facts_path: Path, project_root: Path, chapter: int) -> dict:
         result["unknown_sections"] = {k: len(v) for k, v in unknown_sections.items()}
     if dropped:
         result["dropped_events"] = dropped
+        by_type: dict[str, int] = {}
+        for item in dropped_details:
+            key = item["event_type"]
+            by_type[key] = by_type.get(key, 0) + 1
+        result["dropped_by_type"] = by_type
+        result["dropped_details"] = dropped_details[:20]
     if ambiguous_mentions:
         result["ambiguous_mentions"] = ambiguous_mentions
         logger.warning(

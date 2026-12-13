@@ -261,7 +261,9 @@ _DIRECTIVE_LIST_FIELDS = {"cpns", "must_cover_nodes", "forbidden_zones", "key_en
 def _clean_plot_line(line: str) -> str:
     text = str(line or "").strip()
     text = re.sub(r"^[\-\*•]+\s*", "", text)
-    text = re.sub(r"^\d+[\.、]\s*", "", text)
+    # 去编号前缀时必须加 (?!\d)：`1.5 小时` 的 `1.` 后面紧跟数字，
+    # 旧写法会把小数点前的部分吃掉，只剩 `5 小时`（issue #32）。
+    text = re.sub(r"^\d+[\.、](?!\d)\s*", "", text)
     # `**目标**：...` -> `目标：...`（Markdown 加粗是文档里的常见写法，issue #26）。
     # 只归一「整段被 ** ** 包住且紧跟冒号」的形式，避免误伤正文里的强调。
     text = re.sub(r"^\*\*(.+?)\*\*\s*[：:]", r"\1：", text)
