@@ -6,6 +6,7 @@
 
 ### 架构
 
+- [`ARCHITECTURE.md`](./ARCHITECTURE.md)：分层架构图与规模实测（v4.2.0 快照；现行数字见文末「现状更新」）
 - [`architecture/overview.md`](./architecture/overview.md)：系统架构、Agent 分工、Story System 设计
 - [`architecture/current-system-diagnosis.md`](./architecture/current-system-diagnosis.md)：当前系统状态诊断
 - [architecture/system-architecture.md](./architecture/system-architecture.md)：详细系统架构与模块说明
@@ -23,6 +24,9 @@
 - [`guides/custom-style-prompts.md`](./guides/custom-style-prompts.md)：自定义文风提示词与约束层级
 - [`guides/rag-and-config.md`](./guides/rag-and-config.md)：RAG 检索链路、环境变量与配置
 - [`guides/genres.md`](./guides/genres.md)：37 个题材模板与复合题材规则
+- [`guides/changes-tour.md`](./guides/changes-tour.md)：`changes` 变更审计命令导览（list / diff / audit / trace）
+- [`guides/consistency-and-audit.md`](./guides/consistency-and-audit.md)：一致性校验与审计（ssot verify / canon / run-log）
+- [`guides/pitfalls.md`](./guides/pitfalls.md)：这个项目反复踩的七类坑（维护者必读）
 
 ### 运维
 
@@ -57,6 +61,7 @@
 - [superpowers/plans/2026-06-07-original-project-sync-plan.md](./superpowers/plans/2026-06-07-original-project-sync-plan.md)：原项目同步计划（P0 已完成，P1/P3 待执行）
 - [superpowers/plans/2026-06-07-p1-p3-detailed-plan.md](./superpowers/plans/2026-06-07-p1-p3-detailed-plan.md)：P1/P3 详细实施计划
 - [superpowers/plans/2026-06-08-project-phase-sync-plan.md](./superpowers/plans/2026-06-08-project-phase-sync-plan.md)：project_phase.py 同步计划
+- [plans/architecture-hardening-v1.md](./plans/architecture-hardening-v1.md)：架构加固 v1（8 项全部完成：事件 upcaster / verify 方向 / upsert 保列 / 投影快照 / 证据审计 / mixin 拆分 / 多样本审查 / 阈值文档）
 
 ## 分类原则
 
@@ -65,16 +70,17 @@
 - `memory/`：长期记忆架构说明
 - `research/`：论文总结与外部方案调研
 - `specs/`：具体功能的设计规范
+- `plans/`：近期的架构加固计划与进度记录（如 `architecture-hardening-v1.md`）
 - `superpowers/`：架构 spec 与历史设计/计划文档（**历史记录，不随代码回改**）
 
 ## OpenCode 宿主适配
 
-本项目**只适配 OpenCode**（1.x ≥ 1.18.29 与 2.x 均可）。适配面包括：
+本项目**只适配 OpenCode 2.x**（V2-only；1.x 已不支持，继续用 1.x 请用 v3.1.x 及更早版本）。适配面包括：
 
 | 资产 | 位置 |
 |------|------|
 | 项目配置 | `.opencode/opencode.json` |
-| 写保护插件（v1/v2 双入口） | `.opencode/plugins/write-guard.js` |
+| 写保护插件（V2 `execute.before` 运行时钩子） | `.opencode/plugins/write-guard.js` |
 | 只读诊断斜杠命令 | `.opencode/commands/wn-*.md` |
 | Agent 权限（v2 `permissions:`） | `.opencode/agents/*.md` |
 | 项目说明 | `AGENTS.md`（由 `CLAUDE.md` 经 `sync-agents-md` 镜像） |

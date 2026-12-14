@@ -8,7 +8,7 @@
 npx @cszx/webnovel-writer-opencode init
 ```
 
-需要 Node.js ≥ 22。
+**环境要求**：Node.js ≥ 22、Python ≥ 3.10、**OpenCode 2.x**（本项目只适配 OpenCode 2；1.x 已不支持）。
 
 ## 命令
 
@@ -29,5 +29,7 @@ npx @cszx/webnovel-writer-opencode init
 
 ## 下一步
 
-安装完成后，编辑 `.env` 文件配置 API Key，然后在工作目录打开 AI 工具（Claude Code / Codex）开始写作。
+安装完成后，编辑 `.env` 文件配置 API Key，然后在工作目录用 **OpenCode** 打开并开始写作（本项目只适配 OpenCode；不再支持 Claude Code / Codex 等其它宿主）。
+
+> 安装只解压 `.opencode/` 工具链。仓库根的项目说明（`AGENTS.md` / `CLAUDE.md`）与测试、面板源码、开发脚本**不随包分发**——它们是开发本工具的规范/资产，不属于写书项目；写书项目要项目说明请自己写一份简短的 `AGENTS.md`。
 

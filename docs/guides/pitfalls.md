@@ -1,6 +1,6 @@
 # 这个项目反复踩的七类坑
 
-> 二十八轮持续重构（v4.0.0 → v4.1.0）沉淀下来的模式清单。
+> 二十八轮持续重构（v4.0.0 → v4.1.0）沉淀下来的模式清单；2026-12 又补了两类同源的教训——npm 分发范围反转（AGENTS/CLAUDE 不再随包）与开发资产排除。
 > 每一类都**真实发生过**，而且都**不会让测试变红**——这才是它们值得写成文档的原因。
 
 用法：改动前扫一眼，看这次改的东西是否落在某类坑的射程内。
@@ -9,7 +9,7 @@
 
 ## 一、声明 ≠ 实现
 
-**最频繁的一类。** 项目里有七处属于此类的真实缺陷：
+**最频繁的一类。** 下面七处是历史缺陷实例（修复状态以代码为准，留作模式参照）：
 
 | 实例 | 声明在哪 | 实际状态 |
 |---|---|---|
@@ -44,7 +44,7 @@
 |---|---|
 | `except (ImportError, Exception)` | 等价于 `except Exception`，把磁盘满/权限不足当成"锁不可用"，再用一次写入掩盖真因 |
 | `projection_log` 无入口 | 日志写得好好的，但作者看不到失败 |
-| npm 包缺 `AGENTS.md` | 安装后模型照常调 skill，但读不到规则 |
+| npm 包缺 `AGENTS.md`（**历史**：2.9.2-12 ～ 2.9.2-15） | 安装后模型照常调 skill，但读不到规则。**2026-12 起反转**：npm 包**刻意不再分发** `AGENTS.md`/`CLAUDE.md`（它们是开发者的工程规范），"缺"不再是缺陷 |
 | `dist` 被 ignore | CI 的 `git diff --quiet -- dist` 一直空转 |
 | 本机缺 devDeps | `npm run test` 报 `'vitest' is not recognized`，而 CI 绿 |
 
@@ -114,7 +114,7 @@
 | 有 `DebtTracker` 类、活跃债 > 2 触发 15% token 预算 | `grep -rn "class DebtTracker"` 零命中，机制不存在 |
 | V2 不加载 `instructions` 键 | **确实会加载**（/docs/config#instructions） |
 | `pytest.ini` 默认开覆盖率 | `addopts` 里没有任何 `--cov` |
-| npm 包里有 `AGENTS.md` | 2.9.2-12 实测无此文件 |
+| npm 包里有 `AGENTS.md` | 2.9.2-12 实测无此文件；2.9.2-16 ～ 4.6.x 曾内置；**v4.7 起不再分发**（工程规范不属于写书项目） |
 
 **防线**：
 - `test_docs_commands_exist.py`：文档里的 `webnovel.py <cmd>` 与 `.opencode/scripts/*.py` 路径必须真实存在（67 例）

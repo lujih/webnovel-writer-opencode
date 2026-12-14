@@ -234,25 +234,24 @@ python -X utf8 "<OPENCODE_ROOT>/scripts/webnovel.py" --project-root "<PROJECT_RO
 | `export` | 正文导出（MD/TXT/EPUB/HTML/DOCX/PDF） |
 | `publish` | 番茄小说平台发布 |
 | `clean-tmp --keep <filename>` | 清理临时文件时保留指定文件 |
-| `sync-agents-md` | 把 `CLAUDE.md` 镜像为 `AGENTS.md`（**OpenCode v2 必需**，见下） |
+| `sync-agents-md` | 把 `CLAUDE.md` 镜像为 `AGENTS.md`（**工具仓库自用**，见下） |
 
-#### `sync-agents-md`（OpenCode v2）
+#### `sync-agents-md`（工具仓库自用）
 
-OpenCode 2.x **只发现 `AGENTS.md`，不再回退 `CLAUDE.md`**。没有该文件，
-16 个 skill 与 6 个 agent 的硬规则对模型完全不可见——模型会照常调用 skill，
-但不知道"SSOT 只能经 CLI 写入""审查载荷异常必须 fail-closed"这类约束。
+`CLAUDE.md` 是**正本**、`AGENTS.md` 是其**逐字节镜像**。OpenCode 2.x 优先读同目录的
+`AGENTS.md`，缺了回退 `CLAUDE.md`（V2 保留该 fallback）；两份都带是为了同时与
+Claude Code 共用同一套规则。改完 `CLAUDE.md` 需重跑（否则 CI 的 `--check` 会失败）。
 
 ```bash
 python -X utf8 "<OPENCODE_ROOT>/scripts/webnovel.py" sync-agents-md          # 生成
 python -X utf8 "<OPENCODE_ROOT>/scripts/webnovel.py" sync-agents-md --check  # 校验（CI 用）
 ```
 
-`CLAUDE.md` 是正本，`AGENTS.md` 是其**逐字节镜像**。改完 `CLAUDE.md` 需重跑
-（否则 CI 的 `--check` 会失败）。这两份是**工具仓库自身的开发规范**；
-npm 安装**不再**把它们部署到写书工作区（旧版 2.9.2-16 ～ 4.6.x 装过的可手动删除）。
+这两份是**工具仓库自身的开发规范**（pytest / commit / 架构 / 发版，约 50 KB），
+**npm 安装不再分发**（v4.7 起；旧版 2.9.2-16 ～ 4.6.x 装过的可手动删除）。
+写书项目要项目说明，请自己写一份简短的 `AGENTS.md`——不必也不应照搬工具仓库的工程规范。
 
-⚠️ 不要把 `AGENTS.md` 加进 `.gitignore`——它必须进版本库，否则全新 clone 下
-v2 用户看不到任何项目说明。
+⚠️ 不要把 `AGENTS.md` 加进 `.gitignore`——它在工具仓库里是正式产物，全新 clone 的开发者需要它。
 
 ### 长期记忆子命令
 
