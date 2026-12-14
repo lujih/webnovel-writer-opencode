@@ -120,7 +120,7 @@
 - `test_docs_commands_exist.py`：文档里的 `webnovel.py <cmd>` 与 `.opencode/scripts/*.py` 路径必须真实存在（67 例）
 - `test_readme_accuracy.py`：README 的计数必须等于磁盘实际
 - `sync-agents-md --check`：`CLAUDE.md` 与 `AGENTS.md` 逐字节一致（CI 门禁）
-- **历史计划文档排除在外**：`docs/superpowers/plans/` 是当时的快照，要求它与当前实现一致等于篡改档案
+- **历史计划文档不再纳入检查**：`docs/superpowers/` 与旧审查报告已于 2026-12 清理（当时把它们当快照而非现行文档）；现行文档清单见 `docs/README.md`
 
 ---
 

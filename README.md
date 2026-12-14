@@ -215,7 +215,7 @@ webnovel-writer/                  # 仓库根目录（OpenCode 工作区）
 │   └── scripts/                  # Python 核心脚本
 │       ├── webnovel.py           # CLI 统一入口（44 个子命令）
 │       ├── data_modules/         # 核心数据模块（82 个）
-│       └── tests/                # 测试（197 个测试文件，2987 用例）
+│       └── tests/                # 测试（197 个测试文件，2963 用例）
 │
 └── docs/                         # 文档
     ├── architecture/             # 系统架构
@@ -272,7 +272,7 @@ webnovel-writer/                  # 仓库根目录（OpenCode 工作区）
 贡献开源项目不仅仅是代码的贡献，还包括文档完善、问题报告、新功能建议。正如《人月神话》中所说："好的程序员不仅仅是写出能工作的代码，还需要写出能维护的代码。"
 
 **了解项目**：
-- 阅读 [docs/architecture/](docs/architecture/) 了解系统架构
+- 阅读 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) 了解系统架构
 - 阅读 [docs/guides/getting-started.md](docs/guides/getting-started.md) 了解使用流程
 - 参与 Issues 讨论，与社区交流
 
