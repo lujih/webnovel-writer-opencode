@@ -1,7 +1,7 @@
 {
-  "version": "v4.6.6-20261214.1513",
-  "tag": "v4.6.6",
-  "updated": "2026-12-14T15:13:58Z",
+  "version": "v4.7.0",
+  "tag": "v4.7.0",
+  "updated": "2026-12-14T15:14:14Z",
   "changelog": [
     {
       "hash": "9c5ea94",
@@ -17,6 +17,21 @@
       "hash": "3bc95e7",
       "type": "chore",
       "message": "chore: update manifest to v4.6.6-20261214.1443 [skip ci]"
+    },
+    {
+      "hash": "94801f9",
+      "type": "docs(skills)",
+      "message": "docs(skills): webnovel-write-batch \u8865\u300c\u4e0e OpenCode /goal \u7684\u914d\u5408\u300d"
+    },
+    {
+      "hash": "f4b3304",
+      "type": "chore",
+      "message": "chore: release v4.6.6 [skip ci]"
+    },
+    {
+      "hash": "481dc37",
+      "type": "chore",
+      "message": "chore: update manifest to v4.6.5-20261213.1504 [skip ci]"
     }
   ],
   "files": {
