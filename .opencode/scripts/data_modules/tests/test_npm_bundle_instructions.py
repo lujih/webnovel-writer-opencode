@@ -110,3 +110,93 @@ class TestUninstallOnlyRemovesUntouchedMirror:
         assert "readFileSync(agents).equals(readFileSync(claude))" in text, (
             "卸载应以 AGENTS==CLAUDE 逐字节相等作为可删除条件")
         assert "旧版本安装器曾把" in text, "应说明为何已不分发却仍保留清理逻辑"
+
+
+# ── 开发 / CI 资产不进包 ───────────────────────────────────────────────
+DEV_ONLY_PREFIXES = (
+    ".opencode/scripts/data_modules/tests/",
+    ".opencode/scripts/tests/",
+    ".opencode/scripts/benchmarks/",
+    ".opencode/evals/",
+    ".opencode/skills/webnovel-review/evals/",
+    ".opencode/skills/webnovel-write/evals/",
+    ".opencode/dashboard/frontend/src/",
+)
+DEV_ONLY_FILES = (
+    ".opencode/dashboard/frontend/design.md",
+    ".opencode/dashboard/frontend/eslint.config.js",
+    ".opencode/dashboard/frontend/index.html",
+    ".opencode/dashboard/frontend/package.json",
+    ".opencode/dashboard/frontend/package-lock.json",
+    ".opencode/dashboard/frontend/vite.config.js",
+    ".opencode/dashboard/frontend/vitest.config.js",
+    ".opencode/scripts/check_py311_compat.py",
+    ".opencode/scripts/gen_manifest.py",
+    ".opencode/scripts/gen_architecture_svg.py",
+    ".opencode/scripts/idempotency_probe.py",
+    ".opencode/scripts/conftest.py",
+    ".opencode/scripts/.coveragerc",
+    ".opencode/scripts/requirements-dev.txt",
+    ".opencode/scripts/run_tests.ps1",
+    ".opencode/scripts/skills-lock.json",
+    ".opencode/scripts/data_modules/projection_snapshot.py",
+)
+
+
+@needs_node
+class TestBundleExcludesDevOnlyAssets:
+    """测试套件、evals、面板源码、开发脚本、别家工具残留——统统不该进发布包。"""
+
+    def test_tarball_has_no_dev_only_assets(self):
+        _run([NODE, "scripts/build-bundle.js"], cwd=NPM_DIR)
+        with tarfile.open(BUNDLE, "r:gz") as tf:
+            names = tf.getnames()
+
+        leaked_prefix = [n for n in names if n.startswith(DEV_ONLY_PREFIXES)]
+        assert not leaked_prefix, f"开发资产仍在包里：{leaked_prefix[:8]}"
+        leaked_files = [n for n in names if n in DEV_ONLY_FILES]
+        assert not leaked_files, f"开发文件仍在包里：{leaked_files}"
+        # 连带：任何 test_*.py 都不该留下（防止新测试目录漏网）
+        test_like = [n for n in names
+                     if "/tests/" in n or n.rsplit("/", 1)[-1].startswith("test_")]
+        assert not test_like, f"包里仍有测试文件：{test_like[:8]}"
+
+    def test_runtime_assets_survive(self):
+        """排除不能误伤运行时：核心脚本、skills、agents、面板构建产物都还在。"""
+        with tarfile.open(BUNDLE, "r:gz") as tf:
+            names = set(tf.getnames())
+        for required in (
+            ".opencode/scripts/webnovel.py",
+            ".opencode/scripts/data_modules/context_manager.py",
+            ".opencode/scripts/data_modules/chapter_commit_service.py",
+            ".opencode/scripts/data_modules/ssot_enforcer.py",
+            ".opencode/skills/webnovel-write/SKILL.md",
+            ".opencode/agents/context-agent.md",
+            ".opencode/dashboard/frontend/dist/index.html",
+            ".opencode/dashboard/app.py",
+            ".opencode/dashboard/requirements.txt",
+            ".opencode/opencode.json",
+            ".opencode/plugins/write-guard.js",
+        ):
+            assert required in names, f"排除开发资产时误伤了运行时文件：{required}"
+        dist_assets = [n for n in names if n.startswith(".opencode/dashboard/frontend/dist/assets/")]
+        assert len(dist_assets) >= 10, f"面板构建产物不完整：{len(dist_assets)} 个"
+
+    def test_verify_script_bans_dev_assets(self):
+        text = (NPM_DIR / "scripts" / "verify-bundle.js").read_text(encoding="utf-8")
+        assert "bannedDevAssets" in text, "verify-bundle 缺少对开发资产的反向断言"
+        for banned in (
+            ".opencode/scripts/data_modules/tests",
+            ".opencode/scripts/tests",
+            ".opencode/scripts/benchmarks",
+            ".opencode/dashboard/frontend/src",
+            ".opencode/scripts/skills-lock.json",
+        ):
+            assert f"'{banned}'" in text, f"verify-bundle 的反向清单缺 {banned}"
+
+    def test_build_script_declares_dev_only_rules(self):
+        text = (NPM_DIR / "scripts" / "build-bundle.js").read_text(encoding="utf-8")
+        assert "DEV_ONLY_PREFIXES" in text and "DEV_ONLY_FILES" in text
+        assert "isDevOnly(rel)" in text, "collectFiles 没有应用开发资产排除"
+
+

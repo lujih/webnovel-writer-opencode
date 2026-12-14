@@ -59,6 +59,36 @@ try {
     : '  ✗ dist/assets/ChangesPage-*.js（懒加载 chunk）');
   if (!changesChunk) failed++;
 
+  // 反向断言：开发 / CI 资产不得随包分发（与 build-bundle 的 DEV_ONLY_* 对齐）。
+  // 它们是 git 跟踪的工程资产，但装到用户 .opencode/ 后没有调用方：
+  // 测试套件、基准、evals、面板源码、开发脚本、别家工具的残留。
+  const bannedDevAssets = [
+    '.opencode/scripts/data_modules/tests',
+    '.opencode/scripts/tests',
+    '.opencode/scripts/benchmarks',
+    '.opencode/evals',
+    '.opencode/skills/webnovel-review/evals',
+    '.opencode/skills/webnovel-write/evals',
+    '.opencode/dashboard/frontend/src',
+    '.opencode/dashboard/frontend/vitest.config.js',
+    '.opencode/dashboard/frontend/vite.config.js',
+    '.opencode/dashboard/frontend/eslint.config.js',
+    '.opencode/dashboard/frontend/design.md',
+    '.opencode/scripts/check_py311_compat.py',
+    '.opencode/scripts/gen_manifest.py',
+    '.opencode/scripts/gen_architecture_svg.py',
+    '.opencode/scripts/idempotency_probe.py',
+    '.opencode/scripts/conftest.py',
+    '.opencode/scripts/requirements-dev.txt',
+    '.opencode/scripts/run_tests.ps1',
+    '.opencode/scripts/skills-lock.json',
+  ];
+  for (const banned of bannedDevAssets) {
+    const present = existsSync(join(testDir, banned));
+    console.log(present ? `  ✗ ${banned} 不应出现在离线包中` : `  ✓ 不含 ${banned}`);
+    if (present) failed++;
+  }
+
   // 反向断言：仓库根的工程规范 AGENTS.md / CLAUDE.md **不得**随包分发。
   // 它们写的是「怎么开发这个工具」；装进写作项目后会被 OpenCode 当项目规则
   // 加载，既占上下文又误导。缺了它们不是问题，出现了才是。

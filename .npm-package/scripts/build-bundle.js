@@ -41,6 +41,51 @@ const SKIP_FILES = new Set(['.DS_Store']);
 const LOCAL_ONLY_DIRS = new Set(['.agents', '.webnovel']);
 const LOCAL_ONLY_FILES = new Set(['.coverage', '.webnovel-current-project']);
 
+// 开发 / CI 资产：**跟踪在 git 里**，但随 npm 安装到用户 .opencode/ 后没有任何
+// 调用方（webnovel.py 各子命令 / dashboard / skills 都不 import 或读取它们）。
+// 与 LOCAL_ONLY_* 不同——那些是本地产物，这些是有意提交的工程资产，只是
+// **不属于分发给用户的内容**。
+//
+// 实测（排除前）：635 文件 / 7.5 MB 里，tests 占 200 文件 ~1.6 MB、面板源码
+// 45 文件 ~537 KB、evals 8 文件、开发脚本若干。
+const DEV_ONLY_PREFIXES = [
+  '.opencode/scripts/data_modules/tests/',   // 测试套件（200 文件）
+  '.opencode/scripts/tests/',                // 另一处测试目录（3 文件：test_reference_search / test_validate_csv）
+  '.opencode/scripts/benchmarks/',           // 开发基准
+  '.opencode/evals/',                        // OpenCode skill evals + test-project 样例
+  '.opencode/skills/webnovel-review/evals/',
+  '.opencode/skills/webnovel-write/evals/',
+  '.opencode/dashboard/frontend/src/',       // 面板源码（dist 已是构建产物，运行时只用 dist）
+];
+const DEV_ONLY_FILES = new Set([
+  // 前端开发配置 / 文档（dist 之外都不需要）
+  '.opencode/dashboard/frontend/design.md',
+  '.opencode/dashboard/frontend/eslint.config.js',
+  '.opencode/dashboard/frontend/index.html',
+  '.opencode/dashboard/frontend/package.json',
+  '.opencode/dashboard/frontend/package-lock.json',
+  '.opencode/dashboard/frontend/vite.config.js',
+  '.opencode/dashboard/frontend/vitest.config.js',
+  // 工具仓库的开发脚本 / 测试配置
+  '.opencode/scripts/check_py311_compat.py',
+  '.opencode/scripts/gen_manifest.py',
+  '.opencode/scripts/gen_architecture_svg.py',
+  '.opencode/scripts/idempotency_probe.py',
+  '.opencode/scripts/conftest.py',
+  '.opencode/scripts/.coveragerc',
+  '.opencode/scripts/requirements-dev.txt',
+  '.opencode/scripts/run_tests.ps1',
+  '.opencode/scripts/data_modules/projection_snapshot.py',  // 只被 tests / 幂等探针共用
+  // 别家工具的残留：内容是 jackwener/opencli 的 skill 锁（opencli-browser 等），与本项目无关
+  '.opencode/scripts/skills-lock.json',
+]);
+
+function isDevOnly(rel) {
+  if (DEV_ONLY_FILES.has(rel)) return true;
+  const withSlash = rel + '/';
+  return DEV_ONLY_PREFIXES.some(p => withSlash.startsWith(p));
+}
+
 // ── UStar header ──────────────────────────────────────────
 
 function padOctal(n, len) {
@@ -144,6 +189,7 @@ function collectFiles(dir, base, tracked = null) {
 
     const full = join(dir, e.name);
     const rel = relative(base, full).replace(/\\/g, '/');
+    if (isDevOnly(rel)) continue;   // 开发/CI 资产不进发布包（见 DEV_ONLY_*）
 
     if (e.isDirectory()) {
       // 目录条目只在真的有内容入包时才保留，避免空目录噪声
