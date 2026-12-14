@@ -1,17 +1,22 @@
 {
-  "version": "v4.6.6-20261214.1443",
+  "version": "v4.6.6-20261214.1513",
   "tag": "v4.6.6",
-  "updated": "2026-12-14T14:43:51Z",
+  "updated": "2026-12-14T15:13:58Z",
   "changelog": [
     {
-      "hash": "94801f9",
-      "type": "docs(skills)",
-      "message": "docs(skills): webnovel-write-batch \u8865\u300c\u4e0e OpenCode /goal \u7684\u914d\u5408\u300d"
+      "hash": "9c5ea94",
+      "type": "feat(npm)",
+      "message": "feat(npm): \u79bb\u7ebf\u5305\u53ea\u542b\u8fd0\u884c\u65f6\uff0c\u6392\u9664\u5f00\u53d1/CI \u8d44\u4ea7"
     },
     {
-      "hash": "f4b3304",
+      "hash": "0aff285",
+      "type": "feat(npm)",
+      "message": "feat(npm): \u4e0d\u518d\u968f\u5305\u5206\u53d1\u4ed3\u5e93\u6839\u7684 AGENTS.md / CLAUDE.md"
+    },
+    {
+      "hash": "3bc95e7",
       "type": "chore",
-      "message": "chore: release v4.6.6 [skip ci]"
+      "message": "chore: update manifest to v4.6.6-20261214.1443 [skip ci]"
     }
   ],
   "files": {
@@ -1464,12 +1469,12 @@
       "size": 12265
     },
     ".opencode/scripts/data_modules/tests/test_npm_bundle_frontend_dist.py": {
-      "sha256": "eb46cd27de24078f31db1935bbea7bdc7600ef847bc474ee882b370d6b1f9a56",
-      "size": 9430
+      "sha256": "125b93e1acffe2e251e629abb9643f1ba365b945715d2e14ce5e6f7e7d4a91c9",
+      "size": 9405
     },
     ".opencode/scripts/data_modules/tests/test_npm_bundle_instructions.py": {
-      "sha256": "f707c69713c1b9a5015ee6d65efc7c971125fc7afd98ab7fe0e5a19101b0c1b2",
-      "size": 10331
+      "sha256": "3b20dd8c0c4d7f484bacf4184f2b3940b55b3a9c33f59624a9510a317b72c870",
+      "size": 10133
     },
     ".opencode/scripts/data_modules/tests/test_npm_package_license.py": {
       "sha256": "ae6c0c1a829e8b7ef6f4e86d548c524796f7d8f590f2e5a5e2c1c02a2d08eb50",
