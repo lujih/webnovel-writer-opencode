@@ -2031,10 +2031,6 @@
       "sha256": "4161b3de64f1da900fa96f42c0a89bb597f05020dfbef1153668216021003e3e",
       "size": 13199
     },
-    ".opencode/scripts/skills-lock.json": {
-      "sha256": "c645cd9c65a3203eb8012ce2530e53883ed8468e260ad94fd0b16a767dd38db3",
-      "size": 1251
-    },
     ".opencode/scripts/status_reporter.py": {
       "sha256": "474973229429eff1295931125aa1e013332b74f19bddf77b4a331f91f5c5ead1",
       "size": 49307
