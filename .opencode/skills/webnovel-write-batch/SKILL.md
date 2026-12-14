@@ -527,6 +527,33 @@ print(f'✅ batch_state 已验证 ({done}/{total_in_batch} 章已记录)')
 
 ---
 
+## 与 OpenCode `/goal` 的配合
+
+OpenCode ≥ 2.2.1 内置 `/goal <objective>`：会话会持续工作直到 reviewer 确认目标达成，
+可用 `/goal pause` / `/goal resume` / `/goal clear` 控制。
+
+**它是会话编排层，不替代本 skill**——`/goal` 里没有任何「怎么写一章」的知识，
+而本 skill 的 9 步流程、反偷懒硬规则、`batch_state` 断点恢复、质量门禁一个都不能省。
+
+### 推荐用法（长批次 / 无人值守）
+
+```
+/goal 用 webnovel-write-batch 写完第 9-15 章。验收：正文/ 下 9-15 章文件存在且非空；
+每章 chapter-commit 为 accepted；无 blocking 级问题。
+```
+
+### 四条注意
+
+1. **objective 里写可验证的验收标准**（文件存在 + commit accepted）。
+   goal 的 reviewer 只能凭可检查的事实确认；写「写得好」「高质量」等于没写。
+2. **先设 `AUTO_CONTINUE=1`**——否则本 skill 每 3 章的暂停点会与 goal 的「继续」冲突。
+3. **不要为 goal 放宽 3 章 / `--force` 5 章的上限**：那是反偷懒闸门。
+   要写更长就分段 `/goal`（例如先 9-11，完成后再 12-14）。
+4. **goal 确认 ≠ 内容合格**：6 维度审查、CED、canon lock 门禁照常每章执行；
+   goal 的 reviewer 只回答「objective 是否达成」，不回答「这章写得好不好」。
+
+---
+
 ## 分批暂停点（每 3 章）
 
 ```
