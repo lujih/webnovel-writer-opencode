@@ -3,8 +3,8 @@
  *
  * 为什么要它：安装器此前的唯一校验是 `content-length`。镜像站（含自动追加的
  * 第三方 ghproxy）返回一个**长度正确**的恶意 tarball 就能一路过关，而
- * extractRootDocs 会把其中的 AGENTS.md / CLAUDE.md 写到工作区根——OpenCode
- * 会自动加载它们，等于安装器级别的提示词注入，且没有任何完整性门禁。
+ * 安装器会把 tarball 里的文件写到工作区根（曾经还包括 AGENTS.md / CLAUDE.md）——
+ * OpenCode 会自动加载前者这类指令文件，等于安装器级别的提示词注入。
  *
  * 覆盖范围（有意分两级）：
  *  - 离线包（随 npm 包发布，内容固定）：**强制**校验 .sha256 sidecar，不匹配即

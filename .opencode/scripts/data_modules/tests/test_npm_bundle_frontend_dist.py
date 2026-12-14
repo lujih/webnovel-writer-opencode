@@ -139,7 +139,8 @@ class TestBuildRequiresFrontendDist:
 
     def test_missing_dist_exits_nonzero(self, tmp_path):
         """dist 缺失时必须让发布链失败，而不是静默出一个坏包。"""
-        # 最小仓库根：LICENSE + AGENTS.md/CLAUDE.md + 空的 .opencode/，**没有** dist
+        # 最小仓库根：LICENSE + 空的 .opencode/，**没有** dist。
+        # （AGENTS.md/CLAUDE.md 已不再随包分发，构建不再要求它们存在。）
         repo = tmp_path / "repo"
         (repo / ".npm-package" / "scripts").mkdir(parents=True)
         (repo / ".opencode").mkdir()
@@ -152,8 +153,6 @@ class TestBuildRequiresFrontendDist:
         shutil.copy(NPM_DIR / "src" / "core" / "integrity.js",
                     repo / ".npm-package" / "src" / "core" / "integrity.js")
         shutil.copy(REPO_ROOT / "LICENSE", repo / "LICENSE")
-        for doc in ("AGENTS.md", "CLAUDE.md"):
-            shutil.copy(REPO_ROOT / doc, repo / doc)
 
         r = _run(
             [NODE, str(repo / ".npm-package" / "scripts" / "build-bundle.js")],

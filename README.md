@@ -73,9 +73,10 @@ npx @cszx/webnovel-writer-opencode init
 > - `2.9.2-12` ～ `2.9.2-15`：已含 v2 适配（`opencode.json`、agent `permissions`、
 >   写保护双入口、`wn-*` 诊断命令、随包 `LICENSE`），**但离线包里没有 `AGENTS.md`**——
 >   装完模型读不到本项目的写作规则（那时两份说明都没进包）。
-> - `2.9.2-16` 起：离线包内置 `AGENTS.md` + `CLAUDE.md`，安装时部署到工作区根
->   （与 `.opencode/` 平级，正是 2.x 的发现位置）。装过旧版执行
->   `npx @cszx/webnovel-writer-opencode update` 即可补齐。
+> - `2.9.2-16` ～ `4.6.x`：曾把仓库根的 `AGENTS.md` + `CLAUDE.md` 部署到工作区根。
+> - **最新版起：npm 包不再分发这两个文件**。它们是「开发 webnovel-writer 工具」的工程规范，
+>   不是写书项目的说明；装进写书工作区后会被 OpenCode 当项目规则加载（约 50 KB 开发者指令）。
+>   装过旧版的工作区可以手动删掉根的这两个镜像文件（不影响 `.opencode/` 里的 skills/agents）。
 >
 > 从 git 安装则须自己生成 `AGENTS.md`：
 >

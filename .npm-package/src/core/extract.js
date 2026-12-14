@@ -147,25 +147,3 @@ export async function extractTarGz(tarGzPath, destDir, prefix = '', only = null)
   return extractFromTar(decompressed, destDir, prefix, only);
 }
 
-/** 从源码 tarball 根目录只抽项目说明文件（AGENTS.md / CLAUDE.md）。
- *
- * 必要性：init/update 的网络路径用 PREFIX 把解压限定在 `.opencode/` 内
- * （dest 也是 `.opencode/`），仓库根的指令文件被前缀过滤跳过——于是
- * OpenCode 2.x 的用户拿不到任何项目说明（V2 只发现 AGENTS.md）。
- * 网络源码 tarball 里本来就有这两个文件，单抽一遍即可，无额外下载。
- *
- * @param {string} tarGzPath 源码 tarball（refs/heads 分支归档）
- * @param {string} destDir 落盘目录（工作区根，与 .opencode/ 平级）
- * @param {string} repoBase 归档顶层目录名，如 `webnovel-writer-opencode-master`
- * @returns {Promise<{extracted: string[], missing: string[]}>}
- */
-export async function extractRootDocs(tarGzPath, destDir, repoBase) {
-  const wanted = ['AGENTS.md', 'CLAUDE.md'];
-  const extracted = [];
-  for (const doc of wanted) {
-    // 逐文件抽：计数能精确说明 tarball 里到底有没有它
-    const n = await extractTarGz(tarGzPath, destDir, `${repoBase}/`, [doc]);
-    if (n > 0 && existsSync(join(destDir, doc))) extracted.push(doc);
-  }
-  return { extracted, missing: wanted.filter((d) => !extracted.includes(d)) };
-}

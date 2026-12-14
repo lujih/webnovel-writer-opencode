@@ -188,27 +188,14 @@ async function buildBundle() {
   process.stdout.write(`  源: ${OPC_DIR}\n`);
   process.stdout.write(`  输出: ${OUT_PATH}\n\n`);
 
-  // 项目说明：OpenCode 2.x 只发现环境里的 AGENTS.md（不在 .opencode/ 里），
-  // 缺了它整套项目规则对模型不可见。这两份在仓库根、不在 .opencode/ 下，
-  // 必须显式追加为 tar 根条目——解压到 cwd 后与 .opencode/ 平级，
-  // 正是 AGENTS.md 发现路径能看到的位置。
-  // CLAUDE.md 是正本（sync-agents-md 从它镜像），随包提供以便日后重生成。
+  // 仓库根的 AGENTS.md / CLAUDE.md **不随包分发**。
   //
-  // 顺序说明：说明文件的门禁**排在**前端产物门禁之前。两者都会拒绝出包，
-  // 但缺说明文件时诊断优先级更高（整套规则对模型不可见），且既有测试
-  // test_missing_agents_md_exits_nonzero 依赖这条顺序。
-  const docEntries = [];
-  for (const doc of ['AGENTS.md', 'CLAUDE.md']) {
-    const p = join(__pkgRoot, '..', doc);
-    let st;
-    try {
-      st = statSync(p);
-    } catch {
-      throw new Error(`${doc} 不存在: ${p}（V2 用户需要它，缺失时拒绝出包）`);
-    }
-    if (!st.isFile()) throw new Error(`${doc} 不是普通文件: ${p}`);
-    docEntries.push({ name: doc, size: st.size, type: '0', mtime: Math.floor(st.mtimeMs / 1000), path: p });
-  }
+  // 这两份是「开发 webnovel-writer 这个工具」的工程规范（pytest 命令、commit
+  // 规范、架构说明）。此前曾被追加为 tar 根条目发到工作区根，安装后会被
+  // OpenCode 当成项目规则加载——写一章的上下文里塞进 50 KB 的开发者指令，
+  // 属于误导。写书项目的项目说明应由作者自己写，工具不替他决定。
+  //
+  // （旧门禁「缺 AGENTS.md 就拒绝出包」随之移除：包内不再需要它们。）
 
   // dashboard 前端构建产物：`webnovel-dashboard` skill 的**硬门禁**是
   //   test -f frontend/dist/index.html || exit 1
@@ -307,11 +294,6 @@ async function buildBundle() {
           skipped.slice(0, 10).map(e => `        - ${e.name}`).join('\n') + '\n'
       );
     }
-  }
-
-  for (const e of docEntries) {
-    entries.push(e);
-    process.stdout.write(`  ✅ 说明文件已入包: ${e.name}\n`);
   }
 
   // 构建 tar buffer

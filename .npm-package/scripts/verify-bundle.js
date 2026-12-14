@@ -26,9 +26,6 @@ try {
     // 安装后 skill 第一步就 exit 1。verify 必须与 build 的断言对齐——
     // 早先两边都没有这条，于是"没有前端的包"一路绿灯发布了出去。
     '.opencode/dashboard/frontend/dist/index.html',
-    // 项目说明必须在 tar 根（与 .opencode/ 平级），OpenCode V2 才发现得到
-    'AGENTS.md',
-    'CLAUDE.md',
     // ── 一致性 / 审计链的关键模块 ──────────────────────────────
     // 这些是"能力存在但进不了包"的高危项：模块本身没有运行时依赖清单撑着，
     // 少一个文件，安装后的 canon/audit/重跑全部失效，而构建仍然成功。
@@ -61,6 +58,15 @@ try {
     ? '  ✓ dist/assets/ChangesPage-*.js（懒加载 chunk）'
     : '  ✗ dist/assets/ChangesPage-*.js（懒加载 chunk）');
   if (!changesChunk) failed++;
+
+  // 反向断言：仓库根的工程规范 AGENTS.md / CLAUDE.md **不得**随包分发。
+  // 它们写的是「怎么开发这个工具」；装进写作项目后会被 OpenCode 当项目规则
+  // 加载，既占上下文又误导。缺了它们不是问题，出现了才是。
+  for (const banned of ['AGENTS.md', 'CLAUDE.md']) {
+    const present = existsSync(join(testDir, banned));
+    console.log(present ? `  ✗ ${banned} 不应出现在离线包中` : `  ✓ 不含 ${banned}`);
+    if (present) failed++;
+  }
 
   if (failed > 0) {
     console.error(`\n${failed} 个文件缺失`);

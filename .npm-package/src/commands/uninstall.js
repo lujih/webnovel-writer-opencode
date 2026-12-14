@@ -64,9 +64,9 @@ export async function uninstall() {
     rmSync(dest, { recursive: true, force: true });
     stepOk(1, 1, '.opencode/ 已删除');
 
-    // 项目说明是工具链文件（安装时部署在工作区根，与 .opencode/ 平级），
-    // 卸载时一并清理——但只删"未被用户改过"的镜像：AGENTS.md 逐字节等于
-    // CLAUDE.md 即说明没被手工改过；两者不等则保留 AGENTS.md 并告知，
+    // 旧版本安装器曾把 AGENTS.md / CLAUDE.md 镜像部署到工作区根；现已不再分发，
+    // 但旧安装留下的残留仍需清理——只删"未被用户改过"的镜像：AGENTS.md 逐字节
+    // 等于 CLAUDE.md 即说明没被手工改过；两者不等则保留 AGENTS.md 并告知，
     // 用户的自定义指令不因卸载而丢失。
     const agents = join(cwd, 'AGENTS.md');
     const claude = join(cwd, 'CLAUDE.md');
