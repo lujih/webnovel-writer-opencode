@@ -1,32 +1,17 @@
 {
-  "version": "v4.6.6",
+  "version": "v4.6.6-20261214.1443",
   "tag": "v4.6.6",
-  "updated": "2026-12-13T15:05:03Z",
+  "updated": "2026-12-14T14:43:51Z",
   "changelog": [
     {
-      "hash": "f745db4",
-      "type": "fix",
-      "message": "fix: \u4fee\u590d issues #32 / #33\uff08\u5c0f\u6570\u8de8\u5ea6\u88ab\u622a\u65ad\u3001\u5173\u7cfb\u884c\u5168\u4e22\uff09"
+      "hash": "94801f9",
+      "type": "docs(skills)",
+      "message": "docs(skills): webnovel-write-batch \u8865\u300c\u4e0e OpenCode /goal \u7684\u914d\u5408\u300d"
     },
     {
-      "hash": "e98732d",
+      "hash": "f4b3304",
       "type": "chore",
-      "message": "chore: update manifest to v4.6.5-20261212.1501 [skip ci]"
-    },
-    {
-      "hash": "ae84c6b",
-      "type": "test(guard)",
-      "message": "test(guard): \u9489\u4f4f issue #31 \u7684\u53ea\u8bfb\u547d\u4ee4\u4e0d\u88ab\u8bef\u62e6"
-    },
-    {
-      "hash": "643b033",
-      "type": "chore",
-      "message": "chore: release v4.6.5 [skip ci]"
-    },
-    {
-      "hash": "3e67790",
-      "type": "chore",
-      "message": "chore: update manifest to v4.6.4-20261212.1454 [skip ci]"
+      "message": "chore: release v4.6.6 [skip ci]"
     }
   ],
   "files": {
@@ -2359,8 +2344,8 @@
       "size": 2766
     },
     ".opencode/skills/webnovel-write-batch/SKILL.md": {
-      "sha256": "e9fbe03624c969be8bfa439f23207091aea9445c3fc8be5598ac9f5f40944b3d",
-      "size": 20081
+      "sha256": "2d164c95cad9a70651999e4005d378df305e52f33c75eaf0598425bc041defb7",
+      "size": 21434
     },
     ".opencode/skills/webnovel-write-batch/references/batch-protocol.md": {
       "sha256": "71a4a57263a69267bb80857d734eea64f3d79322bfe8c6a3331a96540c3167d2",
