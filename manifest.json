@@ -1,37 +1,17 @@
 {
-  "version": "v4.7.0",
+  "version": "v4.7.0-20261214.1521",
   "tag": "v4.7.0",
-  "updated": "2026-12-14T15:14:14Z",
+  "updated": "2026-12-14T15:21:31Z",
   "changelog": [
     {
-      "hash": "9c5ea94",
-      "type": "feat(npm)",
-      "message": "feat(npm): \u79bb\u7ebf\u5305\u53ea\u542b\u8fd0\u884c\u65f6\uff0c\u6392\u9664\u5f00\u53d1/CI \u8d44\u4ea7"
-    },
-    {
-      "hash": "0aff285",
-      "type": "feat(npm)",
-      "message": "feat(npm): \u4e0d\u518d\u968f\u5305\u5206\u53d1\u4ed3\u5e93\u6839\u7684 AGENTS.md / CLAUDE.md"
-    },
-    {
-      "hash": "3bc95e7",
+      "hash": "f681e63",
       "type": "chore",
-      "message": "chore: update manifest to v4.6.6-20261214.1443 [skip ci]"
+      "message": "chore: \u5220\u9664 opencli \u6b8b\u7559\u7684 skills-lock.json \u4e0e\u65e7 _download.tar.gz\uff0c\u540c\u6b65 manifest"
     },
     {
-      "hash": "94801f9",
-      "type": "docs(skills)",
-      "message": "docs(skills): webnovel-write-batch \u8865\u300c\u4e0e OpenCode /goal \u7684\u914d\u5408\u300d"
-    },
-    {
-      "hash": "f4b3304",
+      "hash": "61ae895",
       "type": "chore",
-      "message": "chore: release v4.6.6 [skip ci]"
-    },
-    {
-      "hash": "481dc37",
-      "type": "chore",
-      "message": "chore: update manifest to v4.6.5-20261213.1504 [skip ci]"
+      "message": "chore: release v4.7.0 [skip ci]"
     }
   ],
   "files": {
