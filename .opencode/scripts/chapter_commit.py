@@ -32,6 +32,12 @@ def main() -> None:
     args = parser.parse_args()
 
     service = ChapterCommitService(Path(args.project_root))
+    artifact_paths = {
+        "review_result": Path(args.review_result),
+        "fulfillment_result": Path(args.fulfillment_result),
+        "disambiguation_result": Path(args.disambiguation_result),
+        "extraction_result": Path(args.extraction_result),
+    }
     try:
         payload = service.build_commit(
             chapter=args.chapter,
@@ -53,7 +59,7 @@ def main() -> None:
     # 「上一章投影未完成」，把本来合法的提交拦掉——这是门禁接入后暴露出的
     # 真实顺序缺陷。
     try:
-        payload = service.apply_projections(payload)
+        payload = service.apply_projections(payload, artifact_paths=artifact_paths)
     except WriteGateRejected as exc:
         # 门禁拦下要给用户可执行的修复建议，不是抛栈。
         print(json.dumps({

@@ -382,7 +382,7 @@ flowchart LR
 
 | 文档说法 | 实测 | 证据 |
 |---|---|---|
-| 「回放全部 **16** 事件类型」（已改） | `StoryEvent.event_type` 的 `Literal` 只有 **10** 种；`ssot_enforcer` 额外处理 `chapter_committed`，共 **11** 种 | `story_event_schema.py` 的 Literal；`ssot_enforcer.py` 的 `== "..."` 分支去重 |
+| 「回放全部 **16** 事件类型」（已改） | `StoryEvent.event_type` 的 `Literal` 有 **12** 种（2026-12 修复 #33 时补入 `entity_created` / `entity_updated`） | `story_event_schema.py` 的 Literal；`ssot_enforcer.py` 的 `== "..."` 分支去重 |
 | 「4 个带 edit 的 agent = 18 条规则」 | 未在本轮复核（依赖 `opencode debug agents` 实机输出，本机无 opencode 二进制） | — |
 | `genres/` 是「题材路由」单一层 | 实为 **6 个题材目录**（dog-blood-romance / period-drama / realistic / rules-mystery / xuanhuan / zhihu-short）+ 各目录内题材参考 md（现共 35 份） | `Get-ChildItem .opencode/genres` |
 
@@ -394,7 +394,7 @@ flowchart LR
 |---|---|
 | `data_modules/` 模块 | **82** 个 `.py` |
 | 最大模块 | `state_manager.py` 1619 行、`rag_adapter.py` 1612 行、`index_manager.py` 1502 行、`ssot_enforcer.py` 1276 行、`webnovel.py` 1109 行（`context_manager.py` 848 行，已拆出 `context_sources.py` 486 行） |
-| 后端用例 | **2963**（197 个测试文件，4 skipped；较少的 24 例 = docs 清理后 test_docs_commands_exist 的参数化条目减少） |
+| 后端用例 | **2975**（197 个测试文件，4 skipped） |
 | 前端 | 12 个页面 / 9 个测试文件（155 用例为 v4.2.0 时点读数，未重新计数） |
 | CLI | 44 顶层命令 / 70 `add_parser` |
 | 宿主资产 | 16 skills / 6 agents / 7 commands / 1 plugin |
@@ -413,7 +413,7 @@ flowchart LR
 §1–§8 的数字已按 v4.7.0 校对；以下是 v4.2.0 之后新增/变化的行为（细节以代码与 `CLAUDE.md` 为准）：
 
 - **reviewer**：单次调用完成 6 维度审查（不是 6 路并行）。
-- **SSOT**：`StoryEvent` Literal 10 种 + `chapter_committed` 共 11 种；新增 `event_upcaster.py`（按 `schema_version` 迁移旧事件，读时转换、不改盘）。
+- **SSOT**：`StoryEvent` Literal 12 种（含 `entity_created`/`entity_updated`）；新增 `event_upcaster.py`（按 `schema_version` 迁移旧事件，读时转换、不改盘）。
 - **verify 方向**：`verify_consistency()` 的漂移带 `direction`/`action`；`foreshadowing` 读 `plot_threads.foreshadowing`（嵌套优先），跨章累积差额建议 `ssot rebuild`；`world_rules`/`reader_promises` 是事件专属字段（state 不持久化 → INFO）。
 - **审查**：`review_samples` 可配多样本合并（默认 1）；pass 结论带证据审计（`audit_pass_evidence`）。
 - **标题/章节解析**：`chapter_outline_loader` 支持 `章节起点（CBN）` 等别名、`**目标**：` 加粗字段，小数跨度不再被截断；`observer_settler` 的关系行 `A ↔ B：…` 可解析，丢弃事件带 `dropped_by_type`/`dropped_details`。

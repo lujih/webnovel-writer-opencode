@@ -192,3 +192,97 @@ class TestRunWriteGate:
         result = run_write_gate("postcommit", tmp_path, 1)
         # pending 是 warning，不阻断 ok
         assert any(e["code"] == "projection_pending" for e in result["warnings"])
+
+
+def _min_commit_artifact(path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({
+        "planned_nodes": [], "covered_nodes": [], "missed_nodes": [],
+        "extra_nodes": [], "pending": [], "blocking_count": 0, "issues": [],
+        "state_deltas": [], "entity_deltas": [], "accepted_events": [],
+    }, ensure_ascii=False), encoding="utf-8")
+
+
+def _make_precommit_project(tmp_path: Path, chapter: int = 10) -> Path:
+    _make_init_ready(tmp_path)
+    (tmp_path / "正文").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "正文" / f"第{chapter:04d}章.md").write_text(
+        "正文占位内容。" * 40, encoding="utf-8")
+    return tmp_path
+
+
+class TestIssue35CustomArtifactPaths:
+    """precommit 门禁必须校验 CLI 实际读取的产物路径（issue #35）。"""
+
+    def test_only_extraction_uses_custom_path(self, tmp_path):
+        root = _make_precommit_project(tmp_path)
+        tmp = root / ".webnovel" / "tmp"
+        for name in ("review_results.json", "fulfillment_result.json",
+                     "disambiguation_result.json"):
+            _min_commit_artifact(tmp / name)
+        custom_extraction = tmp / "extraction_result_ch10.json"
+        _min_commit_artifact(custom_extraction)
+
+        # 默认路径缺失时（复现 issue）、门禁报 missing_artifact
+        default_report = run_write_gate("precommit", root, 10)
+        assert any(
+            e["code"] == "missing_artifact" and "extraction_result.json" in e["message"]
+            for e in default_report["errors"]
+        ), default_report["errors"]
+
+        report = run_write_gate(
+            "precommit", root, 10,
+            artifact_paths={"extraction_result": custom_extraction},
+        )
+        assert report["ok"], report["errors"]
+
+    def test_all_artifacts_use_custom_paths(self, tmp_path):
+        root = _make_precommit_project(tmp_path)
+        custom = {}
+        for name in ("review_result", "fulfillment_result",
+                     "disambiguation_result", "extraction_result"):
+            path = root / ".webnovel" / "tmp" / f"{name}_ch10.json"
+            _min_commit_artifact(path)
+            custom[name] = path
+
+        report = run_write_gate("precommit", root, 10, artifact_paths=custom)
+        assert report["ok"], report["errors"]
+
+    def test_chapter_commit_cli_accepts_custom_extraction_path(self, tmp_path):
+        """issue #35 的命令级复现：extraction 带章节后缀也应提交成功。"""
+        import os
+        import subprocess
+        import sys
+
+        root = _make_precommit_project(tmp_path)
+        tmp = root / ".webnovel" / "tmp"
+        paths = {}
+        for name, filename in {
+            "review_result": "review_results_ch10.json",
+            "fulfillment_result": "fulfillment_result_ch10.json",
+            "disambiguation_result": "disambiguation_result_ch10.json",
+            "extraction_result": "extraction_result_ch10.json",
+        }.items():
+            path = tmp / filename
+            _min_commit_artifact(path)
+            paths[name] = path
+
+        entry = Path(__file__).resolve().parents[2] / "chapter_commit.py"
+        args = [
+            sys.executable, "-X", "utf8", str(entry),
+            "--project-root", str(root), "--chapter", "10",
+            "--review-result", str(paths["review_result"]),
+            "--fulfillment-result", str(paths["fulfillment_result"]),
+            "--disambiguation-result", str(paths["disambiguation_result"]),
+            "--extraction-result", str(paths["extraction_result"]),
+        ]
+        proc = subprocess.run(
+            args, capture_output=True, text=True, encoding="utf-8",
+            errors="replace", timeout=180,
+            env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+        )
+        assert proc.returncode == 0, proc.stdout[-1000:] + proc.stderr[-1000:]
+        commit_path = root / ".story-system" / "commits" / "chapter_010.commit.json"
+        assert commit_path.is_file(), "commit 未落盘"
+        commit = json.loads(commit_path.read_text(encoding="utf-8"))
+        assert commit["meta"]["status"] == "accepted"

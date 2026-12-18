@@ -254,7 +254,13 @@ class ChapterCommitService:
             },
         }
 
-    def persist_commit(self, payload: Dict[str, Any], *, skip_gate: bool = False) -> Path:
+    def persist_commit(
+        self,
+        payload: Dict[str, Any],
+        *,
+        skip_gate: bool = False,
+        artifact_paths: Dict[str, Any] | None = None,
+    ) -> Path:
         # precommit gate：畸形产物不得落盘进 commits/。
         #
         # 位置说明：`data_modules/write_gates/` 早已实现（3 个阶段 + 一份设计
@@ -269,7 +275,10 @@ class ChapterCommitService:
         # 否的原因），拦它没有意义，而且 rejected 记录本身要留存备查。
         if not skip_gate and str((payload.get("meta") or {}).get("status") or "") == "accepted":
             chapter_no = int((payload.get("meta") or {}).get("chapter") or 0)
-            gate = run_write_gate("precommit", self.project_root, chapter_no)
+            gate_kwargs: Dict[str, Any] = {}
+            if artifact_paths:
+                gate_kwargs["artifact_paths"] = artifact_paths
+            gate = run_write_gate("precommit", self.project_root, chapter_no, **gate_kwargs)
             if not gate.get("ok"):
                 payload.setdefault("write_gates", {})["precommit"] = gate
                 raise WriteGateRejected(
@@ -377,7 +386,13 @@ class ChapterCommitService:
                 if debt_key:
                     idx.resolve_debt_by_subject(subject=debt_key, chapter=chapter)
 
-    def apply_projections(self, payload: Dict[str, Any], *, skip_precommit_gate: bool = False) -> Dict[str, Any]:
+    def apply_projections(
+        self,
+        payload: Dict[str, Any],
+        *,
+        skip_precommit_gate: bool = False,
+        artifact_paths: Dict[str, Any] | None = None,
+    ) -> Dict[str, Any]:
         status = str((payload.get("meta") or {}).get("status") or "")
         if status not in {"accepted", "rejected"}:
             return payload
@@ -479,7 +494,7 @@ class ChapterCommitService:
                 payload["projection_status"][name] = "done" if result.get("applied") else "skipped"
             except Exception as exc:
                 payload["projection_status"][name] = f"failed:{exc}"
-        self.persist_commit(payload, skip_gate=skip_precommit_gate)
+        self.persist_commit(payload, skip_gate=skip_precommit_gate, artifact_paths=artifact_paths)
 
         # 同步写入 projection_log（权威记录）
         try:

@@ -159,3 +159,26 @@ class TestPrecommitGateWiring:
         assert exc.gate == {"ok": False}
         # 无 gate 入参时也要能构造（CLI 兜底路径）
         assert WriteGateRejected("boom").gate == {}
+
+    def test_artifact_paths_forwarded_to_gate(self, tmp_path, monkeypatch):
+        """issue #35：persist_commit 要把 CLI 的产物路径传进 precommit gate。"""
+        root = _make_project(tmp_path)
+        seen = {}
+
+        def _capture(stage, project_root, chapter, **kwargs):
+            seen.update(kwargs)
+            return _gate(True)
+
+        monkeypatch.setattr(
+            "data_modules.chapter_commit_service.run_write_gate", _capture,
+        )
+        service = ChapterCommitService(root)
+        paths = {
+            "extraction_result": tmp_path / "extraction_result_ch10.json",
+        }
+        path = service.persist_commit(_payload(chapter=10), artifact_paths=paths)
+
+        assert path.is_file()
+        assert seen.get("artifact_paths") == paths, (
+            "artifact_paths 没传到 run_write_gate —— 门禁仍只会查默认路径"
+        )

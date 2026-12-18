@@ -193,6 +193,16 @@ _STATE_PATTERNS: tuple[tuple["re.Pattern[str]", str], ...] = (
                 r"(?P<value>.+)$"), "breakthrough"),
     # 「境界：斗师」
     (re.compile(r"^(?P<field>[\u4e00-\u9fff]{1,8}?)\s*[：:]\s*(?P<value>.+)$"), "colon"),
+    # 「好评值 +3」/「「迟到豁免」剩余次数 0」——数值型状态变化。
+    # 正文里「奖励：好评值 +3」可能已被冒号句式接住，这里兜住不带冒号、
+    # 带书名号前缀或带单位（次/个/点/枚/颗/份/%）的写法。必须锚定 $：
+    # 「左眼视野约 2/3 缺损」这类描述性文本不能被误判成结构字段。
+    (re.compile(
+        r'^(?:「(?P<prefix>[^」]{1,16})」\s*)?'
+        r'(?P<field>[\u4e00-\u9fffA-Za-z_]{1,12}?)\s*'
+        r'(?:[：:]\s*|\s+)?'
+        r'(?P<value>[+＋\-−]?\s*\d+(?:\.\d+)?)\s*'
+        r'(?P<unit>次|个|点|枚|颗|份|%)?$'), "numeric"),
 )
 
 
@@ -216,28 +226,39 @@ def _parse_state_change(desc: str) -> dict[str, str]:
     if not text:
         return {}
 
-    m = _STATE_PATTERNS[0][0].search(text)
-    if m:
-        return {
-            "field": m.group("field").strip(),
-            "old": m.group("old").strip(),
-            "new": m.group("new").strip(),
-        }
-
-    m = _STATE_PATTERNS[1][0].search(text)
-    if m:
-        value = (m.group("value") or "").strip()
-        if value:
-            # 无旧值时只给 new；下游会把 old 视为缺失
-            return {"field": "状态", "new": value}
-
-    m = _STATE_PATTERNS[2][0].search(text)
-    if m:
-        field = m.group("field").strip()
-        value = m.group("value").strip()
-        # 过滤掉「心情：沉重」这类自由描述——field 太长通常不是字段名
-        if field and value and len(field) <= 6:
-            return {"field": field, "new": value}
+    for pattern, kind in _STATE_PATTERNS:
+        m = pattern.search(text)
+        if not m:
+            continue
+        if kind == "transition":
+            return {
+                "field": m.group("field").strip(),
+                "old": m.group("old").strip(),
+                "new": m.group("new").strip(),
+            }
+        if kind == "breakthrough":
+            value = (m.group("value") or "").strip()
+            if value:
+                # 无旧值时只给 new；下游会把 old 视为缺失
+                return {"field": "状态", "new": value}
+        elif kind == "colon":
+            field = m.group("field").strip()
+            value = m.group("value").strip()
+            # 过滤掉「心情：沉重」这类自由描述——field 太长通常不是字段名
+            if field and value and len(field) <= 6:
+                return {"field": field, "new": value}
+        elif kind == "numeric":
+            prefix = (m.group("prefix") or "").strip()
+            field = m.group("field").strip()
+            value = (m.group("value") or "").strip()
+            unit = (m.group("unit") or "").strip()
+            # 归一全角符号与空白，便于下游按同一字段比较/锁值
+            value = value.replace("＋", "+").replace("−", "-").replace(" ", "")
+            value = f"{value}{unit}" if unit else value
+            if prefix:
+                field = f"{prefix}.{field}"
+            if field and value:
+                return {"field": field, "new": value}
 
     return {}
 
@@ -245,11 +266,17 @@ def _parse_state_change(desc: str) -> dict[str, str]:
 def _extract_character_state_changes(lines: list[str], known: dict[str, dict], chapter: int) -> list[dict]:
     events: list[dict] = []
     for line in lines:
-        m = re.match(r'- (.+?)' + _ENTITY_ID_SEGMENT + r'\s*[：:]\s*(.+)', line)
+        # entity_id 段可省略：observer 有时只写 `- 李速：评定：见习一星`。
+        # 旧正则硬要求括号段，这类行会整条落进 unparsed_lines。
+        m = re.match(r'- (.+?)(?:' + _ENTITY_ID_SEGMENT + r')?\s*[：:]\s*(.+)', line)
         if m:
             name, eid_raw, desc = m.groups()
-            eid_raw = _split_entity_id_segment(eid_raw)
-            eid = _resolve_entity(name, known) if eid_raw in ("未知", "新") else _resolve_entity(eid_raw, known)
+            eid_raw = _split_entity_id_segment(eid_raw or "")
+            eid = (
+                _resolve_entity(name, known)
+                if not eid_raw or eid_raw in ("未知", "新")
+                else _resolve_entity(eid_raw, known)
+            )
             payload: dict = {
                 "entity_id": eid,
                 "entity_name": name,
@@ -326,11 +353,19 @@ def _extract_relationships(lines: list[str], known: dict[str, dict], chapter: in
 def _extract_power_breakthroughs(lines: list[str], known: dict[str, dict], chapter: int) -> list[dict]:
     events: list[dict] = []
     for line in lines:
-        m = re.match(r'- (.+?)' + _ENTITY_ID_SEGMENT + r'\s*[：:]\s*从(.+?)突破至(.+)', line)
+        # 同角色状态行：entity_id 段缺失时按名字解析
+        m = re.match(
+            r'- (.+?)(?:' + _ENTITY_ID_SEGMENT + r')?\s*[：:]\s*从(.+?)突破至(.+)',
+            line,
+        )
         if m:
             name, eid_raw, old_realm, new_realm = m.groups()
-            eid_raw = eid_raw.strip()
-            eid = _resolve_entity(name, known) if eid_raw in ("未知", "新") else _resolve_entity(eid_raw, known)
+            eid_raw = (eid_raw or "").strip()
+            eid = (
+                _resolve_entity(name, known)
+                if not eid_raw or eid_raw in ("未知", "新")
+                else _resolve_entity(eid_raw, known)
+            )
             events.append({
                 "event_id": f"evt-ch{chapter:03d}-power-{len(events):03d}",
                 "chapter": chapter,
@@ -720,6 +755,24 @@ def settle(raw_facts_path: Path, project_root: Path, chapter: int) -> dict:
     # 并阻断整章提交（issue #27）。
     entities_appeared: list[dict] = []
     seen_subjects: set[str] = set()
+    # 本章新创建实体的类型：known 索引（提交前 state.json）里没有它们，
+    # 旧逻辑因此把 entities_appeared[].type 一律写成「未知」（issue #33）。
+    # 类型就在 entity_created 的 payload.entity_type 里，优先使用。
+    created_entity_types: dict[str, str] = {}
+    created_entity_types_by_name: dict[str, str] = {}
+    for evt in validated:
+        if evt.get("event_type") not in ("entity_created", "entity_updated"):
+            continue
+        payload = evt.get("payload") or {}
+        if not isinstance(payload, dict):
+            continue
+        created_id = str(payload.get("entity_id") or evt.get("subject") or "").strip()
+        created_name = str(payload.get("entity_name") or payload.get("name") or "").strip()
+        created_type = str(payload.get("entity_type") or "").strip()
+        if created_id and created_type:
+            created_entity_types[created_id] = created_type
+        if created_name and created_type:
+            created_entity_types_by_name[created_name] = created_type
     for evt in validated:
         subject = str(evt.get("subject") or "").strip()
         if not subject or subject in seen_subjects:
@@ -729,7 +782,13 @@ def settle(raw_facts_path: Path, project_root: Path, chapter: int) -> dict:
         entities_appeared.append({
             "id": subject,
             # 已知实体带上类型；未知的显式写"未知"而不是猜
-            "type": str(info.get("entity_type") or info.get("type") or "未知"),
+            "type": str(
+                info.get("entity_type")
+                or info.get("type")
+                or created_entity_types.get(subject)
+                or created_entity_types_by_name.get(subject)
+                or "未知"
+            ),
             "mentions": [subject],
             "confidence": 1.0,
         })
@@ -740,7 +799,7 @@ def settle(raw_facts_path: Path, project_root: Path, chapter: int) -> dict:
     for evt in validated:
         event_type = evt.get("event_type", "")
         payload = evt.get("payload", {})
-        subject = evt.get("subject", "")
+        subject = evt.get("subject", "") or payload.get("entity_id", "")
         if event_type in ("character_state_changed", "power_breakthrough"):
             # 缺 field 时的兜底必须**按事件类型区分**：power_breakthrough 缺省
             # 就是 realm 没错，但 character_state_changed 兜底成 realm 会把一段
@@ -750,7 +809,12 @@ def settle(raw_facts_path: Path, project_root: Path, chapter: int) -> dict:
                 field = payload.get("field") or payload.get("field_path") or "realm"
             else:
                 field = payload.get("field") or payload.get("field_path") or "state"
-            old_val = payload.get("old") or payload.get("old_value") or payload.get("previous_state")
+            old_val = (
+                payload.get("old")
+                or payload.get("old_value")
+                or payload.get("previous_state")
+                or payload.get("old_realm")
+            )
             new_val = payload.get("new") or payload.get("new_value") or payload.get("new_state") or payload.get("new_realm")
             if subject and field and new_val is not None:
                 state_deltas.append({

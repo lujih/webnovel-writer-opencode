@@ -152,3 +152,68 @@ class TestIssue33DropDiagnostics:
         assert result.get("dropped_by_type"), "缺按类型汇总"
         assert result.get("dropped_details"), "缺丢弃原因"
         assert "event_type 不在允许集合内" in result["dropped_details"][0]["error"]
+
+
+class TestIssue33ResidualFixes:
+    """#33 的剩余根因：新实体事件被 Pydantic 全丢 + 非冒号状态描述无 delta。"""
+
+    def test_entity_created_survives_validation_and_carries_type(self, tmp_path):
+        from data_modules.observer_settler import settle
+
+        root = _project(tmp_path)
+        raw = root / "raw.txt"
+        raw.write_text(
+            "## 新出场实体\n\n"
+            "- 王五（类型：角色，entity_id: 新）：驿站新客\n"
+            "- 驿站掌柜（类型：角色，entity_id: 新）：值守驿站\n",
+            encoding="utf-8",
+        )
+
+        result = settle(raw, root, 3)
+        created = [
+            e for e in result.get("accepted_events") or []
+            if e.get("event_type") == "entity_created"
+        ]
+        assert len(created) == 2, (
+            f"entity_created 仍被 StoryEvent 丢弃: {result.get('dropped_by_type')}"
+        )
+        assert not result.get("dropped_events"), result.get("dropped_details")
+
+        appeared = {item["id"]: item for item in result.get("entities_appeared") or []}
+        assert appeared["王五"]["type"] == "角色"
+        assert appeared["驿站掌柜"]["type"] == "角色"
+
+    def test_numeric_and_remaining_state_lines_become_deltas(self, tmp_path):
+        from data_modules.observer_settler import settle
+
+        root = _project(tmp_path)
+        raw = root / "raw.txt"
+        raw.write_text(
+            "## 角色状态变化\n\n"
+            "- 李速（entity_id：未知）：奖励：好评值 +3\n"
+            "- 李速（entity_id：未知）：「迟到豁免」剩余次数 0\n",
+            encoding="utf-8",
+        )
+
+        result = settle(raw, root, 3)
+        deltas = result.get("state_deltas") or []
+        by_field = {d["field"]: d for d in deltas}
+        assert "好评值 +3" in by_field["奖励"]["new"]
+        assert by_field["迟到豁免.剩余次数"]["new"] == "0"
+        assert by_field["迟到豁免.剩余次数"]["entity_id"] == "李速"
+
+    def test_state_line_without_entity_id_segment_is_tolerated(self, tmp_path):
+        """observer 偶尔漏写（entity_id: …）括号段，不能整行丢弃。"""
+        from data_modules.observer_settler import settle
+
+        root = _project(tmp_path)
+        raw = root / "raw.txt"
+        raw.write_text(
+            "## 角色状态变化\n\n- 李速：评定：见习一星\n",
+            encoding="utf-8",
+        )
+
+        result = settle(raw, root, 3)
+        assert not result.get("unparsed_lines"), result.get("unparsed_lines")
+        deltas = result.get("state_deltas") or []
+        assert deltas and deltas[0]["new"] == "见习一星"

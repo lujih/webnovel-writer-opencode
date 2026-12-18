@@ -22,6 +22,8 @@ class StoryEvent(BaseModel):
         "world_rule_broken",
         "power_breakthrough",
         "artifact_obtained",
+        "entity_created",
+        "entity_updated",
         "promise_created",
         "promise_paid_off",
         "open_loop_created",

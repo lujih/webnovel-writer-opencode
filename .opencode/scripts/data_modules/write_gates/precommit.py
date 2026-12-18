@@ -81,13 +81,21 @@ def _check_chapter_file(project_root: Path, chapter: int) -> List[Dict[str, Any]
     return errors
 
 
-def _check_artifacts(project_root: Path, chapter: int) -> Dict[str, Any]:
-    """验证 4 个产物文件。"""
+def _check_artifacts(
+    project_root: Path,
+    chapter: int,
+    artifact_paths: Dict[str, Any] | None = None,
+) -> Dict[str, Any]:
+    """验证 4 个产物文件（优先使用 CLI 实际传入的路径）。"""
     from ..artifact_validator import validate_commit_artifact_files
-    return validate_commit_artifact_files(project_root, chapter)
+    return validate_commit_artifact_files(project_root, chapter, artifact_paths=artifact_paths)
 
 
-def run_precommit_gate(project_root: Path, chapter: int) -> Dict[str, Any]:
+def run_precommit_gate(
+    project_root: Path,
+    chapter: int,
+    artifact_paths: Dict[str, Any] | None = None,
+) -> Dict[str, Any]:
     """运行 precommit gate。"""
     errors = []
     warnings = []
@@ -111,7 +119,7 @@ def run_precommit_gate(project_root: Path, chapter: int) -> Dict[str, Any]:
             warnings.append(i)
 
     # 产物验证
-    artifact_report = _check_artifacts(project_root, chapter)
+    artifact_report = _check_artifacts(project_root, chapter, artifact_paths=artifact_paths)
     for err in artifact_report.get("errors") or []:
         errors.append(err)
     for warn in artifact_report.get("warnings") or []:

@@ -212,8 +212,14 @@ __pycache__/
         # 微秒级时间戳：同一章连续降级备份不会互相覆盖
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
         # snapshot_ 前缀把降级快照与历史遗留的 ch* 目录隔开，便于安全清理
-        backup_name = f"snapshot_ch{chapter_num:04d}_{timestamp}"
-        backup_path = backup_dir / backup_name
+        base_name = f"snapshot_ch{chapter_num:04d}_{timestamp}"
+        backup_path = backup_dir / base_name
+        # Windows 的 datetime.now() 粒度约 15.6ms，连续两次降级备份可能拿到
+        # 相同时间戳；同名目录会导致第二份复制进第一份而不是新建快照。
+        suffix = 0
+        while backup_path.exists():
+            suffix += 1
+            backup_path = backup_dir / f"{base_name}_{suffix}"
 
         try:
             backup_path.mkdir(parents=True, exist_ok=True)
@@ -262,6 +268,24 @@ __pycache__/
             chapter_title: 章节标题（可选）
         """
         print(f"📝 正在备份第 {chapter_num} 章...")
+
+        # 备份点必须对应一份已经落盘的 commit。此前这里不检查，commit 被
+        # precommit 门禁阻断时 backup 仍会成功并打 chNNNN tag，导致 tag 里
+        # 没有本章 commit 产物，只能事后重跑 backup（issue #35）。
+        commit_record = None
+        for pattern in (f"chapter_{chapter_num:03d}.commit.json",
+                        f"chapter_{chapter_num:04d}.commit.json"):
+            candidate = self.project_root / ".story-system" / "commits" / pattern
+            if candidate.is_file():
+                commit_record = candidate
+                break
+        if commit_record is None:
+            print(
+                f"❌ 第 {chapter_num} 章没有 commit 记录，已中止备份："
+                f".story-system/commits/chapter_{chapter_num:03d}.commit.json 不存在"
+            )
+            print("💡 请先成功运行 chapter-commit，再执行 backup")
+            return False
 
         # 如果 Git 不可用，使用本地备份
         if not self.git_available:

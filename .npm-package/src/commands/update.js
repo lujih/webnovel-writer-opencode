@@ -6,9 +6,12 @@
  * 2. 网络回退仅连可信域名白名单，重定向上限 5 次
  * 3. requirements.txt 提取后校验格式再执行 pip
  * 4. tar 解压含路径穿越防护 (extract.js)
+ * 5. 原子更新：先解压到同目录临时目录并校验，成功后替换旧 .opencode/；
+ *    任何失败都不会删除现有安装（issue #36）。旧目录先 rename 成备份，
+ *    只有新目录就位后才清理备份。
  */
 
-import { existsSync, unlinkSync, createWriteStream, mkdirSync, readFileSync, writeFileSync, statSync, rmSync } from 'node:fs';
+import { existsSync, unlinkSync, createWriteStream, mkdirSync, readFileSync, writeFileSync, rmSync, mkdtempSync, renameSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { get as httpsGet } from 'node:https';
@@ -137,6 +140,69 @@ async function installPythonDeps(cwd) {
   });
 }
 
+// ── 原子替换 ─────────────────────────────────────────────
+/**
+ * 在工作区同目录建一个临时 staging 目录（同一文件系统，rename 才是原子的）。
+ */
+function createStagingDir(cwd) {
+  return mkdtempSync(join(cwd, '.opencode-update-'));
+}
+
+/**
+ * 校验 staging 里解出来的是一棵可用的 .opencode 树。
+ */
+function validateStaged(staging, count) {
+  if (!count) throw new Error('压缩包为空');
+  if (!existsSync(join(staging, 'scripts', 'webnovel.py'))) {
+    throw new Error('解压结果缺少 scripts/webnovel.py');
+  }
+  if (!existsSync(join(staging, 'version.json')) && !existsSync(join(staging, 'opencode.json'))) {
+    throw new Error('解压结果缺少 opencode.json');
+  }
+}
+
+/**
+ * 把版本信息写进 staging（替换前写好，替换后立即是完整安装）。
+ */
+function writeStagedVersion(staging, source) {
+  const meta = {
+    installer: getInstallerVersion(),
+    source,
+    timestamp: new Date().toISOString(),
+  };
+  writeFileSync(join(staging, 'version.json'), JSON.stringify(meta, null, 2), 'utf-8');
+}
+
+/**
+ * 用 staging 替换 .opencode/：
+ *   1. 旧 .opencode/ rename 成备份（不删除）
+ *   2. staging rename 成 .opencode/
+ *   3. 只有第 2 步成功才删除备份；第 2 步失败则把备份 rename 回来
+ *
+ * 任一步失败都保留（或恢复）旧安装。相比此前先删除旧目录再解压，
+ * 中途崩溃不会留下空的 .opencode/（issue #36）。
+ */
+function replaceOpencodeAtomically(cwd, staging) {
+  const dest = join(cwd, '.opencode');
+  const backup = `${dest}.old-${process.pid}-${Date.now()}`;
+  let movedOld = false;
+  try {
+    if (existsSync(dest)) {
+      renameSync(dest, backup);
+      movedOld = true;
+    }
+    renameSync(staging, dest);
+  } catch (err) {
+    if (movedOld && !existsSync(dest) && existsSync(backup)) {
+      try { renameSync(backup, dest); } catch {}
+    }
+    throw err;
+  }
+  if (movedOld) {
+    try { rmSync(backup, { recursive: true, force: true }); } catch {}
+  }
+}
+
 export async function update(options = {}) {
   const cwd = process.cwd();
   const dest = join(cwd, '.opencode');
@@ -147,18 +213,14 @@ export async function update(options = {}) {
   }
 
   try {
-    const doit = await confirm('将更新 .opencode/（会先清除旧文件），继续？', true);
+    const doit = await confirm('将更新 .opencode/（先解压到临时目录，校验成功后替换旧文件），继续？', true);
     if (!doit) { info('已取消'); return; }
 
-    // 清除旧文件，避免残留
-    rmSync(dest, { recursive: true, force: true });
-
-    // 优先用 npx 已下载的内置离线包
     const offline = join(__pkgRoot, 'offline', 'opencode-bundle.tar.gz');
     if (existsSync(offline)) {
       step(1, 2, '从内置离线包更新');
       // 与 init 同一策略：离线包内容固定，是唯一能强制校验的载荷；
-      // 校验必须发生在解压之前（解压即覆盖用户文件，无回滚）。
+      // 校验必须发生在解压之前（解压即替换用户文件，无回滚）。
       const expected = readSha256Sidecar(`${offline}.sha256`);
       if (expected) {
         const { ok, actual } = await verifyFileSha256(offline, expected);
@@ -174,18 +236,33 @@ export async function update(options = {}) {
       } else {
         warn('离线包缺少 .sha256 校验文件（旧版本包），跳过完整性校验');
       }
-      const s = createSpinner('解压中');
+      const s = createSpinner('解压到临时目录');
       s.start();
+      const staging = createStagingDir(cwd);
+      let count = 0;
       try {
-        const count = await extractTarGz(offline, cwd);  // tar 内已含 .opencode/
-        s.stop(`已更新 ${count} 个文件`);
-        stepOk(1, 2, `已更新（离线包，${count} 个文件）`);
+        // tar 内根是 .opencode/：剥掉该前缀直接解到 staging 根
+        count = await extractTarGz(offline, staging, '.opencode');
+        validateStaged(staging, count);
       } catch (e) {
         s.fail(`解压失败: ${e.message}`);
+        rmSync(staging, { recursive: true, force: true });
+        process.stderr.write(`\n  更新失败: ${e.message}\n  现有 .opencode/ 未改动。\n`);
         process.exit(1);
       }
+      try {
+        writeStagedVersion(staging, 'offline');
+        replaceOpencodeAtomically(cwd, staging);
+      } catch (e) {
+        s.fail(`替换失败: ${e.message}`);
+        rmSync(staging, { recursive: true, force: true });
+        process.stderr.write(`\n  更新失败: ${e.message}\n  现有 .opencode/ 未改动。\n`);
+        process.exit(1);
+      }
+      s.stop(`已更新 ${count} 个文件`);
+      stepOk(1, 2, `已更新（离线包，${count} 个文件）`);
     } else {
-      // 离线包不存在，回退网络下载
+      // 离线包不存在，回退网络下载（下载/审计完成前不碰旧 .opencode/）
       step(1, 3, '下载最新版本');
       const urls = options.mirror
         ? [`${options.mirror}${GITHUB_TARBALL}`]
@@ -225,24 +302,35 @@ export async function update(options = {}) {
       }
 
       step(2, 3, '解压更新');
-      const es = createSpinner('解压中');
+      const es = createSpinner('解压到临时目录');
       es.start();
+      const staging = createStagingDir(cwd);
+      let count = 0;
       try {
-        const count = await extractTarGz(tmp, dest, PREFIX);
-        if (count === 0) throw new Error('压缩包为空');
-        es.stop(`已更新 ${count} 个文件`);
-        stepOk(2, 3, `已更新 ${count} 个文件`);
-
-        // 仓库根的 AGENTS.md / CLAUDE.md 不随更新分发（见 init.js 同处说明）。
-        try { unlinkSync(tmp); } catch {}
+        count = await extractTarGz(tmp, staging, PREFIX);
+        validateStaged(staging, count);
       } catch (e) {
         es.fail('解压失败');
         try { unlinkSync(tmp); } catch {}
-        process.stderr.write(`\n  解压失败: ${e.message}\n`);
+        rmSync(staging, { recursive: true, force: true });
+        process.stderr.write(`\n  更新失败: ${e.message}\n  现有 .opencode/ 未改动。\n`);
         process.stderr.write('  请使用 init 离线安装:\n');
         process.stderr.write('    npx @cszx/webnovel-writer-opencode init\n');
         process.exit(1);
       }
+      try {
+        writeStagedVersion(staging, 'network');
+        replaceOpencodeAtomically(cwd, staging);
+      } catch (e) {
+        es.fail('替换失败');
+        try { unlinkSync(tmp); } catch {}
+        rmSync(staging, { recursive: true, force: true });
+        process.stderr.write(`\n  更新失败: ${e.message}\n  现有 .opencode/ 未改动。\n`);
+        process.exit(1);
+      }
+      es.stop(`已更新 ${count} 个文件`);
+      stepOk(2, 3, `已更新 ${count} 个文件`);
+      try { unlinkSync(tmp); } catch {}
     }
 
     const stepNum = existsSync(join(__pkgRoot, 'offline', 'opencode-bundle.tar.gz')) ? 2 : 3;
@@ -250,15 +338,6 @@ export async function update(options = {}) {
     step(stepNum, total, '更新 Python 依赖');
     const pr = await installPythonDeps(cwd);
     stepOk(stepNum, total, pr === 'updated' ? 'Python 依赖已更新' : '已跳过');
-
-    const info = {
-      installer: getInstallerVersion(),
-      source: 'network',
-      timestamp: new Date().toISOString(),
-    };
-    try {
-      writeFileSync(join(dest, 'version.json'), JSON.stringify(info, null, 2), 'utf-8');
-    } catch {}
 
     success('更新完成！', ['已更新到最新版本']);
   } catch (e) {

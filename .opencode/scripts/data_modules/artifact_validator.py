@@ -367,13 +367,27 @@ def validate_extraction_result(path: str | Path) -> Dict[str, Any]:
 # 组合验证
 # ---------------------------------------------------------------------------
 
-def validate_commit_artifact_files(project_root: Path, chapter: int) -> Dict[str, Any]:
-    """验证所有 4 个 commit 产物（CLI 友好签名）。"""
+def validate_commit_artifact_files(
+    project_root: Path,
+    chapter: int,
+    artifact_paths: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """验证所有 4 个 commit 产物（CLI 友好签名）。
+
+    ``artifact_paths`` 是 CLI 实际读取的产物路径（键为 artifact 名：review_result /
+    fulfillment_result / disambiguation_result / extraction_result）。不传时沿用
+    默认的 ``.webnovel/tmp/<固定文件名>``。此前只认默认路径，导致把 extraction
+    产物放在带章节后缀的文件名下时，CLI 读到了内容、precommit 门禁却报
+    ``missing_artifact: .webnovel/tmp/extraction_result.json``（issue #35）。
+    """
     tmp_dir = project_root / ".webnovel" / "tmp"
     results = {}
 
     for artifact_name, filename in ARTIFACT_FILES.items():
         path = tmp_dir / filename
+        override = (artifact_paths or {}).get(artifact_name)
+        if override:
+            path = Path(override)
         results[artifact_name] = validate_artifact_file(artifact_name, path)
 
     # 合并报告

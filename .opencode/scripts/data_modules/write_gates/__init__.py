@@ -91,14 +91,19 @@ def format_gate_report(report: Dict[str, Any], fmt: str = "json") -> str:
     return "\n".join(lines)
 
 
-def run_write_gate(stage: str, project_root: Path, chapter: int) -> Dict[str, Any]:
+def run_write_gate(
+    stage: str,
+    project_root: Path,
+    chapter: int,
+    artifact_paths: Dict[str, Any] | None = None,
+) -> Dict[str, Any]:
     """分发器：路由到对应阶段的 gate 检查。"""
     if stage == "prewrite":
         from .prewrite import run_prewrite_gate
         return run_prewrite_gate(project_root, chapter)
     elif stage == "precommit":
         from .precommit import run_precommit_gate
-        return run_precommit_gate(project_root, chapter)
+        return run_precommit_gate(project_root, chapter, artifact_paths=artifact_paths)
     elif stage == "postcommit":
         from .postcommit import run_postcommit_gate
         return run_postcommit_gate(project_root, chapter)

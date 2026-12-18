@@ -204,10 +204,20 @@ class TestCliExitCodes:
 
 
 class TestGitFailureReporting:
+    @staticmethod
+    def _write_commit_record(repo, chapter: int, status: str = "accepted"):
+        commits = repo / ".story-system" / "commits"
+        commits.mkdir(parents=True, exist_ok=True)
+        (commits / f"chapter_{chapter:03d}.commit.json").write_text(
+            '{"meta": {"chapter": %d, "status": "%s"}}' % (chapter, status),
+            encoding="utf-8",
+        )
+
     def test_tag_failure_aborts_backup(self, repo, monkeypatch):
         """tag 是回滚的唯一入口——打不出来就不能报备份成功。"""
         # 需要真实变更，否则「无变更」分支会提前返回，走不到打 tag
         (repo / "chapters" / "001.md").write_text("新章节内容", encoding="utf-8")
+        self._write_commit_record(repo, 1)
 
         bm = GitBackupManager(str(repo))
         real = bm._run_git_command
@@ -222,6 +232,7 @@ class TestGitFailureReporting:
 
     def test_commit_failure_reported(self, repo, monkeypatch):
         """git commit 失败必须返回 False。"""
+        self._write_commit_record(repo, 3)
         bm = GitBackupManager(str(repo))
         real = bm._run_git_command
 
@@ -232,6 +243,23 @@ class TestGitFailureReporting:
 
         monkeypatch.setattr(bm, "_run_git_command", fake)
         assert bm.backup(3) is False
+
+    def test_backup_refuses_when_chapter_commit_missing(self, repo):
+        """issue #35：commit 被门禁阻断时不得先打 tag 冒充备份点。"""
+        (repo / "chapters" / "001.md").write_text("未提交的修改", encoding="utf-8")
+        bm = GitBackupManager(str(repo))
+
+        assert bm.backup(9) is False
+        tags = _git(repo, "tag", "-l", "ch0009").stdout.strip()
+        assert tags == "", f"commit 不存在却创建了备份 tag: {tags}"
+
+    def test_backup_succeeds_after_commit_record_exists(self, repo):
+        self._write_commit_record(repo, 4)
+        (repo / "chapters" / "001.md").write_text("已提交章节的新内容", encoding="utf-8")
+        bm = GitBackupManager(str(repo))
+
+        assert bm.backup(4) is True
+        assert _git(repo, "tag", "-l", "ch0004").stdout.strip() == "ch0004"
 
     def test_check_false_still_reports_non_zero_exit(self, repo):
         """check=False 只应抑制抛异常，不应把失败伪装成成功。"""
@@ -244,4 +272,3 @@ class TestGitFailureReporting:
         bm = GitBackupManager(str(repo))
         assert bm.create_branch(99, "nope") is False
         assert bm.create_branch(2, "restored") is True
-

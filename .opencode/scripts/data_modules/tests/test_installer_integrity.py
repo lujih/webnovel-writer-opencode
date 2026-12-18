@@ -22,6 +22,8 @@ init/update 在**解压之前**校验且不匹配时 fail-closed、网络路径�
 `--sha256` 参数解析。
 """
 import hashlib
+import json
+import os
 import re
 import shutil
 import subprocess
@@ -57,6 +59,14 @@ def _run(args, cwd=None, check=True):
         raise AssertionError(
             f"命令失败 rc={r.returncode}\nstdout:\n{r.stdout}\nstderr:\n{r.stderr}")
     return r
+
+
+def _run_node_with_stdin(args, cwd, stdin_text, env=None, timeout=180):
+    """带 stdin 跑 node CLI（update 的 confirm 需要输入 Y）。"""
+    return subprocess.run(
+        args, cwd=cwd, input=stdin_text, capture_output=True, text=True,
+        encoding="utf-8", errors="replace", timeout=timeout, env=env,
+    )
 
 
 def _node_e(script, check=True):
@@ -258,3 +268,73 @@ class TestCliFlag:
         r = _run([NODE, str(BIN_JS), "init", "--sha256"], check=False)
         assert r.returncode != 0
         assert "需要 64 位十六进制哈希" in (r.stdout + r.stderr)
+
+
+@needs_node
+class TestIssue36UpdateAtomicAndCrashFree:
+    """#36：update 不得先删 .opencode/，且不能因 info 遮蔽而崩溃。"""
+
+    @staticmethod
+    def _ensure_bundle():
+        if not BUNDLE.is_file() or not SIDECAR.is_file():
+            _run([NODE, "scripts/build-bundle.js"], cwd=NPM_DIR)
+
+    @staticmethod
+    def _run_update(bin_path, workspace, tmp_path):
+        empty_path = tmp_path / "empty-path"
+        empty_path.mkdir(exist_ok=True)
+        env = {**os.environ, "PATH": str(empty_path)}
+        return _run_node_with_stdin(
+            [NODE, str(bin_path), "update"], workspace, "Y\n", env=env,
+        )
+
+    def test_update_succeeds_and_writes_version_json(self, tmp_path):
+        """旧代码在此路径上必然触发 Cannot access 'info' before initialization。"""
+        self._ensure_bundle()
+        workspace = tmp_path / "workspace"
+        (workspace / ".opencode").mkdir(parents=True)
+        (workspace / ".opencode" / "old-sentinel.txt").write_text(
+            "old", encoding="utf-8")
+
+        r = self._run_update(BIN_JS, workspace, tmp_path)
+
+        assert r.returncode == 0, f"stdout:\n{r.stdout}\nstderr:\n{r.stderr}"
+        assert not (workspace / ".opencode" / "old-sentinel.txt").exists()
+        assert (workspace / ".opencode" / "scripts" / "webnovel.py").is_file()
+        version = json.loads(
+            (workspace / ".opencode" / "version.json").read_text(encoding="utf-8"))
+        assert version["source"] == "offline"
+        assert not list(workspace.glob(".opencode-update-*")), "残留了 staging 目录"
+
+    def test_failed_update_preserves_existing_install(self, tmp_path):
+        """解压失败时旧 .opencode/ 必须原样保留（先删后解压会把它清空）。"""
+        self._ensure_bundle()
+        pkg = tmp_path / "pkg"
+        shutil.copytree(NPM_DIR, pkg)
+        bundle = pkg / "offline" / "opencode-bundle.tar.gz"
+        broken = b"not a valid gzip payload"
+        bundle.write_bytes(broken)
+        Path(str(bundle) + ".sha256").write_text(
+            f"{hashlib.sha256(broken).hexdigest()}  opencode-bundle.tar.gz\n",
+            encoding="utf-8",
+        )
+        workspace = tmp_path / "workspace"
+        (workspace / ".opencode").mkdir(parents=True)
+        sentinel = workspace / ".opencode" / "keep-me.txt"
+        sentinel.write_text("keep", encoding="utf-8")
+
+        r = self._run_update(pkg / "bin" / "webnovel-writer.js", workspace, tmp_path)
+
+        assert r.returncode != 0, f"损坏的离线包不应成功: {r.stdout}"
+        assert sentinel.read_text(encoding="utf-8") == "keep", (
+            "更新失败后旧 .opencode/ 被清空或改动"
+        )
+        assert not (workspace / ".opencode" / "scripts" / "webnovel.py").exists()
+        assert not list(workspace.glob(".opencode-update-*")), "失败后残留 staging 目录"
+        combined = r.stdout + r.stderr
+        assert "现有 .opencode/ 未改动" in combined
+
+    def test_update_does_not_delete_dest_before_staging(self):
+        src = _text(UPDATE_JS)
+        assert "rmSync(dest" not in src, "update 仍在替换前直接删除旧 .opencode/"
+        assert "replaceOpencodeAtomically" in src
