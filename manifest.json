@@ -1,47 +1,17 @@
 {
-  "version": "v4.7.1",
+  "version": "v4.7.1-20261218.1715",
   "tag": "v4.7.1",
-  "updated": "2026-12-18T15:11:59Z",
+  "updated": "2026-12-18T17:15:29Z",
   "changelog": [
     {
-      "hash": "512ccb0",
+      "hash": "e5008be",
       "type": "fix",
-      "message": "fix: \u4fee\u590d issues #31/#32/#33/#35/#36\uff08update \u539f\u5b50\u66ff\u6362\u3001\u95e8\u7981\u4ea7\u7269\u8def\u5f84\u3001settler \u4e8b\u4ef6/\u72b6\u6001\uff09"
+      "message": "fix: \u4fee\u590d reopened #31/#33\uff08write-guard \u6309\u5b9e\u9645\u5199\u76ee\u6807\u3001settler \u5173\u7cfb/\u72b6\u6001\u89e3\u6790\uff09"
     },
     {
-      "hash": "e550480",
+      "hash": "bd95178",
       "type": "chore",
-      "message": "chore: update manifest to v4.7.0-20261214.1627 [skip ci]"
-    },
-    {
-      "hash": "6d949b3",
-      "type": "docs",
-      "message": "docs: \u6e05\u7406\u8fc7\u671f\u6587\u6863\uff08superpowers \u5386\u53f2\u7a3f\u3001\u65e7 architecture \u62a5\u544a\u4e0e\u539f\u578b\u3001\u5df2\u5b9e\u65bd spec\uff09"
-    },
-    {
-      "hash": "3a1e10a",
-      "type": "docs",
-      "message": "docs: \u7ef4\u62a4\u73b0\u884c\u6587\u6863\u2014\u2014\u4fee\u6b63\u8fc7\u65f6\u9648\u8ff0\uff08\u517c\u5bb9\u6027 / AGENTS \u5206\u53d1 / \u6b63\u672c\u955c\u50cf / \u89c4\u6a21\u6570\u5b57\uff09"
-    },
-    {
-      "hash": "466bfc8",
-      "type": "chore",
-      "message": "chore: update manifest to v4.7.0-20261214.1521 [skip ci]"
-    },
-    {
-      "hash": "f681e63",
-      "type": "chore",
-      "message": "chore: \u5220\u9664 opencli \u6b8b\u7559\u7684 skills-lock.json \u4e0e\u65e7 _download.tar.gz\uff0c\u540c\u6b65 manifest"
-    },
-    {
-      "hash": "61ae895",
-      "type": "chore",
-      "message": "chore: release v4.7.0 [skip ci]"
-    },
-    {
-      "hash": "6bec6e0",
-      "type": "chore",
-      "message": "chore: update manifest to v4.6.6-20261214.1513 [skip ci]"
+      "message": "chore: release v4.7.1 [skip ci]"
     }
   ],
   "files": {
@@ -590,8 +560,8 @@
       "size": 99
     },
     ".opencode/plugins/write-guard.js": {
-      "sha256": "ed386b82efe52ea74ae9609ba8cdd0ad8f902d542345710eb57c84943566a96a",
-      "size": 12148
+      "sha256": "6d7a49721e34bb68fad19289eb559591c05bbd4176b57be28cdb64a3632eb54a",
+      "size": 30977
     },
     ".opencode/references/README.md": {
       "sha256": "9c9773b80079ac57f68080fe66614ad3473f0ec9ecf3304a58e9dec95ab04ed4",
@@ -942,8 +912,8 @@
       "size": 2360
     },
     ".opencode/scripts/data_modules/observer_settler.py": {
-      "sha256": "199fa0089b9a686eeaafb49bd728155aba2243fe02e999ac69d0f9fe60824737",
-      "size": 38804
+      "sha256": "c9ec4bcafc9869756fb41da97d43d8ecf0809e90fce19b3b5cd1cb021956b2c2",
+      "size": 59514
     },
     ".opencode/scripts/data_modules/orchestrate.py": {
       "sha256": "31affe870dfa1a024394659a46cf4b4c33585f802dbbe40d3418e98081bedcf1",
@@ -1422,8 +1392,8 @@
       "size": 8748
     },
     ".opencode/scripts/data_modules/tests/test_issues_32_33.py": {
-      "sha256": "ad2007b291146643e944f39166716e7c1e9c93b570a91318ebb23c2c9c12f8c5",
-      "size": 8838
+      "sha256": "1f3ce3b30b8f179086bf08615062eef1348576a3d9c809387d59e6b6c3b53445",
+      "size": 14210
     },
     ".opencode/scripts/data_modules/tests/test_knowledge_query.py": {
       "sha256": "08375d0f5ba7d84145f0330abe654c26388d89d837b54a1a9a7063479f03c958",
@@ -1850,8 +1820,8 @@
       "size": 6970
     },
     ".opencode/scripts/data_modules/tests/test_write_guard_plugin.py": {
-      "sha256": "d9be8720a38e6ab2cc9d8da25280639bb77ab70140a8e790eeeb74e2876d7faf",
-      "size": 17502
+      "sha256": "d4b8e7c68b20c2a2eb7246812d3c8b89a34b5e4d6032db1627642d3992ca5a0f",
+      "size": 21946
     },
     ".opencode/scripts/data_modules/tests/test_writing_checklist_completion.py": {
       "sha256": "8ffb7ec37f00619047088f60fa530939795d54b0afa8d3c4d6a4b19aba094d26",
