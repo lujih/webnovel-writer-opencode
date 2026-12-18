@@ -192,6 +192,598 @@ function hasWriteIntent(lower) {
   return false
 }
 
+// ── Bash 写目标分析（issue #31）──────────────────────────────────────────
+// 旧判定只看「整条命令文本里同时出现受保护路径和写意图」，heredoc 里一段
+// 只读脚本只要顺带提到 .webnovel/state.json、旁边又写了 write_text 去写
+// 无关的 .tmp 文件，就会被误拦。这里改为提取「实际写入目标」再比对。
+
+const REDIRECT_OPS = new Set(['>', '>>', '>|', '&>'])
+const HEREDOC_OPS = new Set(['<<', '<<-', '<<<'])
+
+function hasProtectedSuffixIn(text) {
+  if (!text) return false
+  const lower = String(text).toLowerCase().replace(/\\/g, '/')
+  return PROTECTED_SUFFIXES.some(suffix => lower.includes(suffix.toLowerCase()))
+}
+
+function baseName(token) {
+  return String(token || '')
+    .replace(/\\/g, '/')
+    .split('/')
+    .pop()
+    .toLowerCase()
+    .replace(/\.(exe|cmd|bat|ps1)$/, '')
+}
+
+function joinDestPath(dest, src) {
+  if (!dest) return ''
+  const d = String(dest).replace(/\\/g, '/')
+  const base = String(src || '').replace(/\\/g, '/').split('/').pop()
+  if (!base) return d
+  return d.endsWith('/') ? `${d}${base}` : `${d}/${base}`
+}
+
+/** 简化 shell 词法：保留引号内文本为一个词，把重定向符拆成独立 token。 */
+function tokenizeShell(text) {
+  const tokens = []
+  let cur = ''
+  let quote = ''
+  const push = () => {
+    if (cur) {
+      tokens.push(cur)
+      cur = ''
+    }
+  }
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]
+    if (quote) {
+      if (ch === quote) {
+        quote = ''
+        continue
+      }
+      if (quote === '"' && ch === '\\' && i + 1 < text.length) {
+        const nx = text[i + 1]
+        if ('"$`\\'.includes(nx)) {
+          cur += nx
+          i++
+          continue
+        }
+        if (nx === '\n') {
+          i++
+          continue
+        }
+        cur += ch
+        continue
+      }
+      cur += ch
+      continue
+    }
+    if (ch === "'" || ch === '"') {
+      quote = ch
+      continue
+    }
+    if (ch === '\\' && i + 1 < text.length) {
+      cur += text[i + 1]
+      i++
+      continue
+    }
+    if (ch === '\n' || ch === ';') {
+      push()
+      tokens.push(';')
+      continue
+    }
+    if (ch === '|') {
+      push()
+      if (text[i + 1] === '|') {
+        tokens.push('||')
+        i++
+      } else {
+        tokens.push('|')
+      }
+      continue
+    }
+    if (ch === '&') {
+      push()
+      if (text[i + 1] === '&') {
+        tokens.push('&&')
+        i++
+        continue
+      }
+      if (text[i + 1] === '>') {
+        tokens.push('&>')
+        i++
+        continue
+      }
+      cur += '&'
+      continue
+    }
+    if (ch === '>') {
+      if (/^\d+$/.test(cur)) cur = ''
+      push()
+      if (text[i + 1] === '>') {
+        tokens.push('>>')
+        i++
+      } else if (text[i + 1] === '|') {
+        tokens.push('>|')
+        i++
+      } else {
+        tokens.push('>')
+      }
+      continue
+    }
+    if (ch === '<') {
+      push()
+      if (text[i + 1] === '<') {
+        if (text[i + 2] === '<') {
+          tokens.push('<<<')
+          i += 2
+        } else if (text[i + 2] === '-') {
+          tokens.push('<<-')
+          i += 2
+        } else {
+          tokens.push('<<')
+          i++
+        }
+      } else {
+        tokens.push('<')
+      }
+      continue
+    }
+    if (/\s/.test(ch)) {
+      push()
+      continue
+    }
+    cur += ch
+  }
+  push()
+  return tokens
+}
+
+/**
+ * 抽出 heredoc 正文并把正文从 shell 文本中移除。
+ * 正文只在确认被解释器消费时（python/node/bash）才做写目标分析；
+ * `cat > note.txt <<EOF` 的正文是数据，提到受保护路径不算写入。
+ */
+function extractHeredocs(command) {
+  const lines = String(command || '').split(/\r?\n/)
+  const shellLines = []
+  const heredocs = []
+  let i = 0
+  while (i < lines.length) {
+    const line = lines[i]
+    shellLines.push(line)
+    const markers = []
+    const re = /<<(-?)\s*(?:'([^']+)'|"([^"]+)"|([A-Za-z_][\w-]*))/g
+    let m
+    while ((m = re.exec(line)) !== null) {
+      if (line.startsWith('<<<', m.index)) continue
+      const delimiter = m[2] || m[3] || m[4]
+      if (delimiter) markers.push({ delimiter, stripTabs: m[1] === '-' })
+    }
+    if (!markers.length) {
+      i++
+      continue
+    }
+    let j = i + 1
+    for (const marker of markers) {
+      const body = []
+      while (j < lines.length) {
+        const raw = lines[j]
+        const cmp = marker.stripTabs ? raw.replace(/^\t+/, '') : raw
+        if (cmp.trim() === marker.delimiter) {
+          j++
+          break
+        }
+        body.push(raw)
+        j++
+      }
+      heredocs.push({ delimiter: marker.delimiter, body: body.join('\n'), markerLine: line })
+    }
+    i = j
+  }
+  return { shellText: shellLines.join('\n'), heredocs }
+}
+
+function splitTopLevel(text, separators) {
+  const parts = []
+  let buf = ''
+  let quote = ''
+  let depth = 0
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]
+    if (quote) {
+      buf += ch
+      if (ch === '\\' && quote !== "'" && i + 1 < text.length) {
+        buf += text[++i]
+        continue
+      }
+      if (ch === quote) quote = ''
+      continue
+    }
+    if (ch === "'" || ch === '"' || ch === '`') {
+      quote = ch
+      buf += ch
+      continue
+    }
+    if (ch === '(' || ch === '[' || ch === '{') depth++
+    if (ch === ')' || ch === ']' || ch === '}') depth = Math.max(0, depth - 1)
+    if (depth === 0 && separators.includes(ch)) {
+      parts.push(buf)
+      buf = ''
+      continue
+    }
+    buf += ch
+  }
+  parts.push(buf)
+  return parts
+}
+
+function resolvePythonExpr(expr, vars, depth = 0) {
+  if (depth > 6) return null
+  let text = String(expr || '').trim()
+  if (!text) return null
+  // 去掉外层平衡括号
+  while (text.startsWith('(') && text.endsWith(')')) {
+    let level = 0
+    let balanced = true
+    for (let i = 0; i < text.length; i++) {
+      if (text[i] === '(') level++
+      else if (text[i] === ')') level--
+      if (level === 0 && i < text.length - 1) {
+        balanced = false
+        break
+      }
+    }
+    if (!balanced) break
+    text = text.slice(1, -1).trim()
+  }
+  const strWrap = text.match(/^(?:str|os\.fspath)\((.*)\)$/)
+  if (strWrap) return resolvePythonExpr(strWrap[1], vars, depth + 1)
+  // 简单字符串字面量（允许 r/b/u/f 前缀；f-string 含占位符时无法静态求值）
+  const lit = text.match(/^[rRbBuUfF]{0,2}(['"])([\s\S]*)\1$/)
+  if (lit) {
+    if (/^[fF]/.test(text) && /\{[^}]*\}/.test(lit[2])) return null
+    return lit[2]
+  }
+  if (/^[A-Za-z_]\w*$/.test(text)) {
+    if (Object.prototype.hasOwnProperty.call(vars, text)) {
+      return resolvePythonExpr(vars[text], vars, depth + 1)
+    }
+    return null
+  }
+  const pathCtor = text.match(/^(?:pathlib\.)?Path\((.*)\)$/)
+  if (pathCtor) {
+    const inner = splitTopLevel(pathCtor[1], ',')
+    if (inner.length === 1) return resolvePythonExpr(inner[0], vars, depth + 1)
+    const resolved = inner.map(part => resolvePythonExpr(part, vars, depth + 1))
+    return resolved.every(v => v !== null) ? resolved.join('/').replace(/\/+/g, '/') : null
+  }
+  const joinCall = text.match(/^(?:os\.path\.join|posixpath\.join)\((.*)\)$/)
+  if (joinCall) {
+    const parts = splitTopLevel(joinCall[1], ',')
+    const resolved = parts.map(part => resolvePythonExpr(part, vars, depth + 1))
+    return resolved.every(v => v !== null) ? resolved.join('/').replace(/\/+/g, '/') : null
+  }
+  // pathlib 的 `/` 拼接：Path('a') / 'b' 或 base / 'b'
+  const slashParts = splitTopLevel(text, '/')
+  if (slashParts.length > 1) {
+    const resolved = slashParts.map(part => resolvePythonExpr(part, vars, depth + 1))
+    if (resolved.every(v => v !== null)) {
+      return resolved.join('/').replace(/\/+/g, '/')
+    }
+  }
+  return null
+}
+
+function collectPythonWriteTargets(code, ctx) {
+  const text = String(code || '')
+  const vars = {}
+  const assignRe = /(?:^|\n)[ \t]*([A-Za-z_]\w*)[ \t]*=[ \t]*([^\n#]+)/g
+  let am
+  while ((am = assignRe.exec(text)) !== null) {
+    const rhs = am[2].trim()
+    if (rhs && !rhs.startsWith('=')) vars[am[1]] = rhs
+  }
+  const addTarget = (expr) => {
+    const resolved = resolvePythonExpr(expr, vars)
+    ctx.state.writeCalls++
+    if (resolved === null) {
+      ctx.state.uncertain = true
+    } else if (resolved) {
+      ctx.writeTargets.push({ target: resolved, source: 'python' })
+    }
+  }
+  const isWriteMode = (snippet) => {
+    const mm = snippet.match(/^\s*(?:mode\s*=\s*)?(['"])([^'"]*)\1/) ||
+      snippet.match(/^\s*[^,)]*,\s*(?:mode\s*=\s*)?(['"])([^'"]*)\1/)
+    return Boolean(mm && /[wax+]/.test(mm[2]))
+  }
+  const readSnippet = (index) => text.slice(index, index + 160)
+
+  let m
+  const pathCallRe = /(?:pathlib\.)?Path\(\s*([^()\n]+?)\s*\)\s*\.\s*(write_text|write_bytes|touch|unlink|rmdir|rename|replace|mkdir|open)\s*\(/g
+  while ((m = pathCallRe.exec(text)) !== null) {
+    const method = m[2]
+    if (method === 'open' && !isWriteMode(readSnippet(pathCallRe.lastIndex))) continue
+    addTarget(m[1])
+  }
+  const varCallRe = /(?<![\w.])([A-Za-z_]\w*)\s*\.\s*(write_text|write_bytes|touch|unlink|rmdir|rename|replace|mkdir|open)\s*\(/g
+  while ((m = varCallRe.exec(text)) !== null) {
+    const receiver = m[1]
+    if (!Object.prototype.hasOwnProperty.call(vars, receiver)) continue
+    const method = m[2]
+    if (method === 'open' && !isWriteMode(readSnippet(varCallRe.lastIndex))) continue
+    addTarget(receiver)
+  }
+  const bareOpenRe = /(?<![\w.])(?:io\.|codecs\.)?open\s*\(\s*([^,\n)]+?)\s*(?:,\s*(?:mode\s*=\s*)?(['"])([^'"]*)\2)?\s*[),]/g
+  while ((m = bareOpenRe.exec(text)) !== null) {
+    const mode = m[3] || ''
+    if (!/[wax+]/.test(mode)) continue
+    addTarget(m[1])
+  }
+  const osSingleRe = /(?:os\.(?:remove|unlink|rmdir)|os\.makedirs|(?:os\.)?mkdir)\s*\(\s*([^,\n)]+?)\s*[),]/g
+  while ((m = osSingleRe.exec(text)) !== null) addTarget(m[1])
+  const osPairRe = /(os\.(?:rename|replace)|shutil\.(?:move|copy|copy2|copyfile|rmtree))\s*\(\s*([^,\n)]+?)\s*(?:,\s*([^,\n)]+?)\s*)?[),]/g
+  while ((m = osPairRe.exec(text)) !== null) {
+    const fn = m[1]
+    if (fn === 'shutil.rmtree') {
+      addTarget(m[2])
+      continue
+    }
+    if (fn.startsWith('shutil.copy')) {
+      if (m[3]) addTarget(m[3])
+      continue
+    }
+    addTarget(m[2])
+    if (m[3]) addTarget(m[3])
+  }
+}
+
+function collectNodeWriteTargets(code, ctx) {
+  const text = String(code || '')
+  const vars = {}
+  const assignRe = /(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(['"`])([\s\S]*?)\2/g
+  let am
+  while ((am = assignRe.exec(text)) !== null) vars[am[1]] = am[3]
+  const resolve = (expr) => {
+    const t = String(expr || '').trim()
+    const lit = t.match(/^(['"`])([\s\S]*?)\1$/)
+    if (lit) return lit[2].includes('${') ? null : lit[2]
+    if (/^[A-Za-z_$][\w$]*$/.test(t) && Object.prototype.hasOwnProperty.call(vars, t)) return vars[t]
+    return null
+  }
+  const apiRe = /(?:^|[^\w$])(?:fs\.|fse\.)?(?:promises\.)?(writeFileSync|writeFile|appendFileSync|appendFile|createWriteStream|truncateSync|truncate|unlinkSync|unlink|rmSync|rm|rmdirSync|rmdir|renameSync|rename|copyFileSync|copyFile|openSync)\s*\(\s*([^,\n)]+)/g
+  let m
+  let matched = 0
+  while ((m = apiRe.exec(text)) !== null) {
+    matched++
+    ctx.state.writeCalls++
+    const resolved = resolve(m[2])
+    if (resolved === null) ctx.state.uncertain = true
+    else ctx.writeTargets.push({ target: resolved, source: 'node' })
+  }
+  void matched
+}
+
+function addTarget(ctx, target, source) {
+  const clean = String(target || '').trim()
+  if (clean) ctx.writeTargets.push({ target: clean, source })
+}
+
+function powerShellTargets(args) {
+  const out = []
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]
+    const low = a.toLowerCase()
+    if (['-path', '-filepath', '-literalpath', '-destination'].includes(low) && args[i + 1]) {
+      out.push(args[i + 1])
+      i++
+      continue
+    }
+    if (low.startsWith('-')) {
+      // 带值开关：跳过其值，避免把 -Value 的内容误当路径
+      if (['-value', '-encoding', '-inputobject', '-itemtype', '-name', '-newname', '-filter', '-include', '-exclude'].includes(low)) i++
+      continue
+    }
+    out.push(a)
+  }
+  return out
+}
+
+function analyzeShellSegment(tokens, ctx) {
+  const words = []
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i]
+    if (REDIRECT_OPS.has(t)) {
+      const target = tokens[i + 1] || ''
+      if (target && !target.startsWith('&') && target !== '-') {
+        addTarget(ctx, target, 'redirect')
+      }
+      i++
+      continue
+    }
+    if (HEREDOC_OPS.has(t) || t === '<') {
+      i++
+      continue
+    }
+    if (t === '&') continue
+    words.push(t)
+  }
+  let idx = 0
+  while (idx < words.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[idx])) idx++
+  while (idx < words.length && ['sudo', 'nohup', 'time', 'env', 'command'].includes(baseName(words[idx]))) {
+    idx++
+    while (idx < words.length && words[idx].startsWith('-')) idx++
+  }
+  if (idx >= words.length) return
+  const cmd = baseName(words[idx])
+  const args = words.slice(idx + 1)
+  const nonFlag = args.filter(a => a && !a.startsWith('-') && a !== '--')
+  const firstNonFlag = nonFlag[0]
+  const lastNonFlag = nonFlag[nonFlag.length - 1]
+
+  if (cmd === 'tee') {
+    nonFlag.forEach(a => addTarget(ctx, a, 'tee'))
+    return
+  }
+  if (['cp', 'copy', 'copy-item', 'xcopy', 'robocopy'].includes(cmd)) {
+    if (cmd === 'copy-item') {
+      const targets = powerShellTargets(args)
+      if (targets.length) {
+        const destMatch = args.findIndex(a => a.toLowerCase() === '-destination')
+        if (destMatch >= 0 && args[destMatch + 1]) addTarget(ctx, args[destMatch + 1], cmd)
+        else if (targets.length > 1) addTarget(ctx, targets[targets.length - 1], cmd)
+        if (targets.length > 1) addTarget(ctx, joinDestPath(targets[targets.length - 1], targets[0]), cmd)
+      }
+    } else if (lastNonFlag) {
+      addTarget(ctx, lastNonFlag, cmd)
+      if (nonFlag.length > 1) addTarget(ctx, joinDestPath(lastNonFlag, firstNonFlag), cmd)
+    }
+    return
+  }
+  if (['mv', 'move', 'move-item', 'rename', 'rename-item'].includes(cmd)) {
+    const targets = ['move-item', 'rename-item'].includes(cmd) ? powerShellTargets(args) : nonFlag
+    targets.forEach(a => addTarget(ctx, a, cmd))
+    if (targets.length > 1) addTarget(ctx, joinDestPath(targets[targets.length - 1], targets[0]), cmd)
+    return
+  }
+  if (['rm', 'rmdir', 'del', 'erase', 'remove-item', 'unlink'].includes(cmd)) {
+    const targets = cmd === 'remove-item' ? powerShellTargets(args) : nonFlag
+    targets.forEach(a => addTarget(ctx, a, cmd))
+    return
+  }
+  if (cmd === 'touch') {
+    nonFlag.forEach(a => addTarget(ctx, a, 'touch'))
+    return
+  }
+  if (['set-content', 'add-content', 'out-file', 'clear-content', 'new-item'].includes(cmd)) {
+    const targets = powerShellTargets(args)
+    if (targets.length) addTarget(ctx, targets[0], cmd)
+    return
+  }
+  if (cmd === 'sed' || cmd === 'perl') {
+    const inPlace = args.some(a => a === '--in-place' || a === '-i' || a.startsWith('-i') ||
+      (cmd === 'perl' && /^-[a-zA-Z]*i/.test(a)))
+    if (inPlace) nonFlag.forEach(a => addTarget(ctx, a, cmd))
+    return
+  }
+  if (cmd === 'truncate') {
+    nonFlag.forEach(a => addTarget(ctx, a, 'truncate'))
+    return
+  }
+  if (cmd === 'dd') {
+    args.forEach(a => {
+      if (a.startsWith('of=')) addTarget(ctx, a.slice(3), 'dd')
+    })
+    return
+  }
+  if (cmd === 'git') {
+    const subIdx = args.findIndex(a => !a.startsWith('-'))
+    const sub = subIdx >= 0 ? args[subIdx] : ''
+    if (['checkout', 'restore', 'reset', 'apply', 'stash', 'clean'].includes(sub)) {
+      args.slice(subIdx + 1).forEach(a => addTarget(ctx, a, 'git'))
+    }
+    return
+  }
+  if (/^python(\d+(\.\d+)?)?$/.test(cmd) || cmd === 'py') {
+    for (let i = 0; i < args.length; i++) {
+      if (args[i] === '-c' && args[i + 1] !== undefined) {
+        collectPythonWriteTargets(args[i + 1], ctx)
+        ctx.state.codeHandled = true
+        return
+      }
+      if (args[i] === '-m' || args[i] === '-X') {
+        i++
+        continue
+      }
+    }
+    return
+  }
+  if (['node', 'nodejs', 'bun', 'deno'].includes(cmd)) {
+    for (let i = 0; i < args.length; i++) {
+      if ((args[i] === '-e' || args[i] === '--eval') && args[i + 1] !== undefined) {
+        collectNodeWriteTargets(args[i + 1], ctx)
+        ctx.state.codeHandled = true
+        return
+      }
+    }
+    return
+  }
+  if (['bash', 'sh', 'zsh', 'dash', 'pwsh', 'powershell'].includes(cmd)) {
+    for (let i = 0; i < args.length; i++) {
+      if ((args[i] === '-c' || args[i] === '-Command' || args[i] === '-command') && args[i + 1] !== undefined) {
+        ctx.state.codeHandled = true
+        analyzeCommand(args[i + 1], ctx, (ctx.depth || 0) + 1)
+        return
+      }
+    }
+  }
+}
+
+function analyzeCommand(command, ctx, depth) {
+  if (depth > 4) {
+    ctx.state.uncertain = true
+    return
+  }
+  const prevDepth = ctx.depth || 0
+  ctx.depth = depth
+  const { shellText, heredocs } = extractHeredocs(command)
+  const tokens = tokenizeShell(shellText)
+  let segment = []
+  const flush = () => {
+    if (segment.length) analyzeShellSegment(segment, ctx)
+    segment = []
+  }
+  for (const tok of tokens) {
+    if (tok === ';' || tok === '|' || tok === '&&' || tok === '||') flush()
+    else segment.push(tok)
+  }
+  flush()
+  for (const h of heredocs) {
+    const marker = String(h.markerLine || '').toLowerCase()
+    if (/(^|[\s;&|])(?:[^\s;&|]*\/)?(?:python[\d.]*|py)(\s|$)/.test(marker)) {
+      ctx.state.codeHandled = true
+      collectPythonWriteTargets(h.body, ctx)
+    } else if (/(^|[\s;&|])(?:[^\s;&|]*\/)?(?:node|nodejs|bun|deno)(\s|$)/.test(marker)) {
+      ctx.state.codeHandled = true
+      collectNodeWriteTargets(h.body, ctx)
+    } else if (/(^|[\s;&|])(?:[^\s;&|]*\/)?(?:bash|sh|zsh|dash)(\s|$)/.test(marker)) {
+      ctx.state.codeHandled = true
+      analyzeCommand(h.body, ctx, depth + 1)
+    }
+  }
+  ctx.depth = prevDepth
+}
+
+/**
+ * 分析一条 Bash 命令是否真的会写入受保护文件，返回命中的目标或 null。
+ */
+function findProtectedBashWrite(command) {
+  if (!command) return null
+  const lower = String(command).toLowerCase().replace(/\\/g, '/')
+  // 目录形式（`cp ... .webnovel/`）不含完整受保护后缀，也必须进入分析；
+  // 真正的拦截仍由解析出的写入目标决定。
+  if (!hasProtectedSuffixIn(command) && !lower.includes('.webnovel') && !lower.includes('.story-system')) {
+    return null
+  }
+  const ctx = {
+    writeTargets: [],
+    state: { uncertain: false, writeCalls: 0, codeHandled: false },
+    depth: 0,
+  }
+  analyzeCommand(command, ctx, 0)
+  for (const item of ctx.writeTargets) {
+    if (isProtected(item.target)) return item.target
+  }
+  if (ctx.state.uncertain) return '受保护路径（写入目标无法静态解析）'
+  // 兜底：仅覆盖结构化分析没解析的 .NET 静态写入 API；不再用「全文同时出现
+  // 受保护路径与写意图」的共现判定（`echo ... > /tmp/x` 曾被它误拦）。
+  const dotnetWrite = /\[(?:system\.)?io\.file\]::(?:writealltext|writealllines|writeallbytes|appendalltext)\s*\(\s*['"]([^'"]+)['"]/i
+  const dotnetHit = String(command).match(dotnetWrite)
+  if (dotnetHit && isProtected(dotnetHit[1])) return dotnetHit[1]
+  return null
+}
+
 /**
  * 诊断开关：把本次工具调用的参数**键名**打到 stderr。
  *
@@ -239,7 +831,8 @@ export function guard(tool, args) {
         `这些文件只能通过 CLI 命令写入：\n` +
         `  python webnovel.py chapter-commit\n` +
         `  python webnovel.py state set-chapter-status\n` +
-        `如需临时禁用此保护，设置环境变量 WEBNOVEL_DISABLE_WRITE_GUARD=1`
+        `如需临时禁用此保护，需在启动 OpenCode 的宿主进程环境中设置 ` +
+        `WEBNOVEL_DISABLE_WRITE_GUARD=1（在命令里加前缀只影响子进程，不改变守卫判定）`
       )
     }
   }
@@ -247,30 +840,15 @@ export function guard(tool, args) {
   // 拦截 Bash 工具中的直接文件写入
   if (name === 'bash' || name === 'shell') {
     const command = a.command || ''
-    const lower = command.toLowerCase()
-
-    // 关键：先判定是否写入受保护路径，再判定是否 CLI 白名单。
-    // 旧实现先 hasAllowedMarker 就 return——形如
-    //   python webnovel.py status > .webnovel/state.json
-    // 的命令含 'webnovel.py' 标记会被直接放行，重定向却把受保护文件
-    // 覆盖掉。改为：含受保护路径 + 写操作意图时，无论是否有标记都拦截。
-    let writesProtected = false
-    for (const suffix of PROTECTED_SUFFIXES) {
-      const normalizedSuffix = suffix.replace(/\\/g, '/').toLowerCase()
-      if (lower.includes(normalizedSuffix)) {
-        if (hasWriteIntent(lower)) {
-          writesProtected = true
-        }
-        break
-      }
-    }
-    if (writesProtected) {
+    const hit = findProtectedBashWrite(command)
+    if (hit) {
       throw new Error(
-        `🚫 禁止通过 Bash 直接写入受保护文件。` +
-        `请使用 CLI 命令：python webnovel.py chapter-commit`
+        `🚫 禁止通过 Bash 直接写入受保护文件（${hit}）。` +
+        `请使用 CLI 命令：python webnovel.py chapter-commit\n` +
+        `如需临时禁用此保护，需在启动 OpenCode 的宿主进程环境中设置 ` +
+        `WEBNOVEL_DISABLE_WRITE_GUARD=1；在 Bash 命令里加此前缀只影响子进程，不会改变守卫判定。`
       )
     }
-    // 仅放行明显走 CLI 白名单且不含受保护路径写入的命令
     if (hasAllowedMarker(command)) return
   }
 }

@@ -373,3 +373,104 @@ class TestBashWriteIntent:
         assert got == want, (
             f"命令 `{command}` 判定为 {got}，应为 {want}——"
             f"{'受保护文件可被改写' if should_block else '只读命令被误杀，用户会关掉整层保护'}")
+
+
+def _guard_bash(command):
+    """返回 (allowed, error_message)。"""
+    script = textwrap.dedent(f"""
+    import {{ pathToFileURL }} from 'node:url'
+    const mod = await import(pathToFileURL({json.dumps(str(PLUGIN))}).href)
+    try {{
+      mod.guard('bash', {{ command: {json.dumps(command)} }});
+      console.log(JSON.stringify({{ allowed: true, message: '' }}))
+    }} catch (e) {{
+      console.log(JSON.stringify({{ allowed: false, message: String(e.message || e) }}))
+    }}
+    """)
+    r = subprocess.run(["node", "--input-type=module", "-e", script],
+                       capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert r.returncode == 0, r.stderr
+    return json.loads(r.stdout.strip().splitlines()[-1])
+
+
+class TestIssue31ActualWriteTargets:
+    """#31 复测：受保护路径只作为 heredoc 文本出现、写 API 指向别处时必须放行。
+
+    旧判定是整条命令文本共现：只要命令里同时出现 `.webnovel/state.json` 与
+    `write_text` 就拦。真实只读脚本在 heredoc 里读 state.json、把统计写到
+    `.tmp_issue8.json`，因此被误杀。
+    """
+
+    def test_heredoc_read_protected_write_tmp_is_allowed(self):
+        command = (
+            "python3 - <<'PY'\n"
+            "import json\n"
+            "from pathlib import Path\n"
+            "state = json.loads(Path('.webnovel/state.json').read_text(encoding='utf-8'))\n"
+            "Path('/vol1/1000/workspace/webnovel/.tmp_issue8.json').write_text(\n"
+            "    json.dumps(state), encoding='utf-8')\n"
+            "print(state.get('progress'))\n"
+            "PY"
+        )
+        result = _guard_bash(command)
+        assert result["allowed"], f"heredoc 只读命令被误拦: {result['message']}"
+
+    def test_heredoc_writing_protected_is_blocked(self):
+        command = (
+            "python3 - <<'PY'\n"
+            "from pathlib import Path\n"
+            "Path('.webnovel/state.json').write_text('{}', encoding='utf-8')\n"
+            "PY"
+        )
+        result = _guard_bash(command)
+        assert not result["allowed"], "heredoc 内写受保护文件竟然放行"
+
+    def test_cat_heredoc_data_mentioning_protected_is_allowed(self):
+        command = (
+            "cat > .tmp/report.txt <<'EOF'\n"
+            ".webnovel/state.json write_text\n"
+            "EOF"
+        )
+        assert _guard_bash(command)["allowed"], "heredoc 数据正文提到受保护路径被误当写入"
+
+    def test_inline_python_read_protected_write_tmp_is_allowed(self):
+        command = (
+            'python3 -c "from pathlib import Path; '
+            "Path('.tmp/x.json').write_text(Path('.webnovel/state.json').read_text())\""
+        )
+        assert _guard_bash(command)["allowed"], "python -c 实际写 .tmp 却被共现判定误杀"
+
+    def test_inline_python_write_protected_is_blocked(self):
+        command = (
+            'python -c "from pathlib import Path; '
+            "Path('.webnovel/state.json').write_text('{}')\""
+        )
+        assert not _guard_bash(command)["allowed"]
+
+    def test_node_read_protected_write_tmp_is_allowed(self):
+        command = (
+            "node -e \"const fs=require('fs'); "
+            "fs.writeFileSync('.tmp/x','hi'); "
+            "console.log(fs.readFileSync('.webnovel/state.json'))\""
+        )
+        assert _guard_bash(command)["allowed"], "node 内写 .tmp、只读 state.json 被误杀"
+
+    def test_node_write_protected_is_blocked(self):
+        command = "node -e \"require('fs').writeFileSync('.webnovel/state.json','x')\""
+        assert not _guard_bash(command)["allowed"]
+
+    def test_cp_protected_source_to_tmp_is_allowed(self):
+        """实际写入目标是 /tmp（源文件只读），不该按共现误拦。"""
+        assert _guard_bash("cp .webnovel/state.json /tmp/backup.json")["allowed"]
+
+    def test_cp_into_protected_directory_is_blocked(self):
+        assert not _guard_bash("cp /tmp/state.json .webnovel/")["allowed"]
+
+    def test_env_prefix_does_not_disable_guard_and_message_explains(self):
+        result = _guard_bash(
+            "WEBNOVEL_DISABLE_WRITE_GUARD=1 bash -c 'echo x > .webnovel/state.json'"
+        )
+        assert not result["allowed"], "命令内环境变量前缀不应关闭守卫"
+        assert "进程" in result["message"] and "前缀" in result["message"], (
+            f"错误提示未说明禁用开关必须在宿主进程级设置: {result['message']}"
+        )

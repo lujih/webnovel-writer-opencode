@@ -217,3 +217,124 @@ class TestIssue33ResidualFixes:
         assert not result.get("unparsed_lines"), result.get("unparsed_lines")
         deltas = result.get("state_deltas") or []
         assert deltas and deltas[0]["new"] == "见习一星"
+
+
+class TestIssue33ReopenedRealFormats:
+    """4.7.1 复测 reopened：真实 raw facts 的括号标注、多事实状态行与空字段。"""
+
+    def test_relationship_with_parenthesized_entity_ids(self, tmp_path):
+        from data_modules.observer_settler import settle
+
+        root = _project(tmp_path)
+        raw = root / "raw.txt"
+        raw.write_text(
+            "## 关系变化\n\n"
+            "- 陈升（entity_id: chen_sheng）↔ 沈知夏（entity_id: shen_zhixia）："
+            "从“警惕的同行关系”变为“直接对抗性试探”。陈升公开质问。\n"
+            "- 李速（entity_id：未知）↔ 赵铁（entity_id：未知）：从“陌生”变为“同行”\n",
+            encoding="utf-8",
+        )
+
+        result = settle(raw, root, 3)
+        rel = [
+            e for e in result.get("accepted_events") or []
+            if e.get("event_type") == "relationship_changed"
+        ]
+        assert len(rel) == 2
+        first = rel[0]["payload"]
+        assert first["from_entity"] == "chen_sheng"
+        assert first["to_entity"] == "shen_zhixia"
+        assert "（entity_id" not in first["to_entity"]
+        assert first["relationship_type"] == "直接对抗性试探"
+        second = rel[1]["payload"]
+        assert (second["from_entity"], second["to_entity"]) == ("李速", "赵铁")
+        assert second["relationship_type"] == "同行"
+        assert len(result.get("entity_deltas") or []) == 2
+        assert not result.get("unparsed_lines")
+
+    def test_annotated_character_line_does_not_pollute_name_or_delta(self, tmp_path):
+        from data_modules.observer_settler import settle
+
+        root = _project(tmp_path)
+        raw = root / "raw.txt"
+        raw.write_text(
+            "## 角色状态变化\n\n"
+            "- 疤脸囚徒（新出场，类型：角色，entity_id: 未知）：瘦高男人，"
+            "脸上有一道疤。\n",
+            encoding="utf-8",
+        )
+
+        result = settle(raw, root, 62)
+        events = result.get("accepted_events") or []
+        assert len(events) == 1
+        assert events[0]["subject"] == "疤脸囚徒"
+        assert events[0]["payload"]["entity_name"] == "疤脸囚徒"
+        assert not result.get("state_deltas"), (
+            f"括号备注被误解析成 state_delta: {result.get('state_deltas')}"
+        )
+
+    def test_multi_fact_state_line_produces_multiple_deltas(self, tmp_path):
+        from data_modules.observer_settler import settle
+
+        root = _project(tmp_path)
+        raw = root / "raw.txt"
+        raw.write_text(
+            "## 角色状态变化\n\n"
+            "- 李速（entity_id：未知）：等级评定为见习一星，奖励好评值+3，"
+            "「迟到豁免」剩余次数 0\n"
+            "- 李速（entity_id：未知）：检验合格（留观），获发3晚通行签。\n",
+            encoding="utf-8",
+        )
+
+        result = settle(raw, root, 3)
+        deltas = result.get("state_deltas") or []
+        values = {(d["field"], str(d["new"])) for d in deltas}
+        assert ("评定", "见习一星") in values, deltas
+        assert ("好评值", "+3") in values, deltas
+        assert ("迟到豁免.剩余次数", "0") in values, deltas
+        assert any(new == "合格（留观）" for _field, new in values), deltas
+        assert any("3晚通行签" in new or "3 晚通行签" in new for _field, new in values), deltas
+
+    def test_placeholder_notes_and_artifact_lines_are_not_unparsed(self, tmp_path):
+        from data_modules.observer_settler import settle
+
+        root = _project(tmp_path)
+        raw = root / "raw.txt"
+        raw.write_text(
+            "## 力量突破\n\n（本章无力量突破——无明确变化。）\n\n"
+            "## 宝物/物品获得\n\n"
+            "- 银色小布包（entity_id: 新）：被陈升（entity_id: chen_sheng）获得。\n"
+            "- 草绳（entity_id: 新）：由沈知夏（entity_id: shen_zhixia）搓好并放在桌上。\n",
+            encoding="utf-8",
+        )
+
+        result = settle(raw, root, 62)
+        assert not result.get("unparsed_lines"), result.get("unparsed_lines")
+        artifacts = [
+            e for e in result.get("accepted_events") or []
+            if e.get("event_type") == "artifact_obtained"
+        ]
+        assert len(artifacts) == 2
+        assert artifacts[0]["payload"]["owner"] == "chen_sheng"
+        assert artifacts[1]["payload"]["owner"] == "shen_zhixia"
+
+    def test_settler_fills_summary_scenes_and_contract_strand(self, tmp_path):
+        from data_modules.observer_settler import settle
+
+        root = _project(tmp_path)
+        contract_dir = root / ".story-system" / "chapters"
+        contract_dir.mkdir(parents=True, exist_ok=True)
+        (contract_dir / "chapter_003.json").write_text(
+            json.dumps({"chapter_directive": {"strand": "Fire"}}),
+            encoding="utf-8",
+        )
+        raw = root / "raw.txt"
+        raw.write_text(
+            "## 关系变化\n\n- 李速 ↔ 老陈：新识；站长按住他手腕。\n",
+            encoding="utf-8",
+        )
+
+        result = settle(raw, root, 3)
+        assert result.get("summary_text"), "summary_text 仍为空"
+        assert result.get("scenes"), "scenes 仍为空（index/vector 投影拿不到场景）"
+        assert result["dominant_strand"] == "fire"

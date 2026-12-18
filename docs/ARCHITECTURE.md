@@ -394,7 +394,7 @@ flowchart LR
 |---|---|
 | `data_modules/` 模块 | **82** 个 `.py` |
 | 最大模块 | `state_manager.py` 1619 行、`rag_adapter.py` 1612 行、`index_manager.py` 1502 行、`ssot_enforcer.py` 1276 行、`webnovel.py` 1109 行（`context_manager.py` 848 行，已拆出 `context_sources.py` 486 行） |
-| 后端用例 | **2975**（197 个测试文件，4 skipped） |
+| 后端用例 | **2990**（197 个测试文件，4 skipped） |
 | 前端 | 12 个页面 / 9 个测试文件（155 用例为 v4.2.0 时点读数，未重新计数） |
 | CLI | 44 顶层命令 / 70 `add_parser` |
 | 宿主资产 | 16 skills / 6 agents / 7 commands / 1 plugin |
@@ -416,5 +416,6 @@ flowchart LR
 - **SSOT**：`StoryEvent` Literal 12 种（含 `entity_created`/`entity_updated`）；新增 `event_upcaster.py`（按 `schema_version` 迁移旧事件，读时转换、不改盘）。
 - **verify 方向**：`verify_consistency()` 的漂移带 `direction`/`action`；`foreshadowing` 读 `plot_threads.foreshadowing`（嵌套优先），跨章累积差额建议 `ssot rebuild`；`world_rules`/`reader_promises` 是事件专属字段（state 不持久化 → INFO）。
 - **审查**：`review_samples` 可配多样本合并（默认 1）；pass 结论带证据审计（`audit_pass_evidence`）。
-- **标题/章节解析**：`chapter_outline_loader` 支持 `章节起点（CBN）` 等别名、`**目标**：` 加粗字段，小数跨度不再被截断；`observer_settler` 的关系行 `A ↔ B：…` 可解析，丢弃事件带 `dropped_by_type`/`dropped_details`。
+- **标题/章节解析**：`chapter_outline_loader` 支持 `章节起点（CBN）` 等别名、`**目标**：` 加粗字段，小数跨度不再被截断；`observer_settler` 的关系行 `A ↔ B：…` 支持括号内 `entity_id` 标注，状态描述逐分句提取多事实（评定/数值变化/剩余次数/通行签等），并兜底生成 `summary_text`/`scenes`/`dominant_strand`；丢弃事件带 `dropped_by_type`/`dropped_details`。
+- **Bash 写守卫**：`write-guard.js` 按实际写入目标判定（重定向目标、写命令操作数、内联/heredoc Python 与 Node 写 API），不再以「整条命令同时出现受保护路径与写意图」共现误拦只读命令；禁用开关需在 OpenCode 宿主进程级设置。
 - **打包**：npm 离线包只含运行时（371 文件 ≈ 1.75 MB），不分发 `AGENTS.md`/`CLAUDE.md`、测试、面板源码、evals、开发脚本；`verify-bundle.js` 反向断言。
