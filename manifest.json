@@ -1,7 +1,7 @@
 {
-  "version": "v4.7.0-20261218.1511",
-  "tag": "v4.7.0",
-  "updated": "2026-12-18T15:11:37Z",
+  "version": "v4.7.1",
+  "tag": "v4.7.1",
+  "updated": "2026-12-18T15:11:59Z",
   "changelog": [
     {
       "hash": "512ccb0",
@@ -12,6 +12,36 @@
       "hash": "e550480",
       "type": "chore",
       "message": "chore: update manifest to v4.7.0-20261214.1627 [skip ci]"
+    },
+    {
+      "hash": "6d949b3",
+      "type": "docs",
+      "message": "docs: \u6e05\u7406\u8fc7\u671f\u6587\u6863\uff08superpowers \u5386\u53f2\u7a3f\u3001\u65e7 architecture \u62a5\u544a\u4e0e\u539f\u578b\u3001\u5df2\u5b9e\u65bd spec\uff09"
+    },
+    {
+      "hash": "3a1e10a",
+      "type": "docs",
+      "message": "docs: \u7ef4\u62a4\u73b0\u884c\u6587\u6863\u2014\u2014\u4fee\u6b63\u8fc7\u65f6\u9648\u8ff0\uff08\u517c\u5bb9\u6027 / AGENTS \u5206\u53d1 / \u6b63\u672c\u955c\u50cf / \u89c4\u6a21\u6570\u5b57\uff09"
+    },
+    {
+      "hash": "466bfc8",
+      "type": "chore",
+      "message": "chore: update manifest to v4.7.0-20261214.1521 [skip ci]"
+    },
+    {
+      "hash": "f681e63",
+      "type": "chore",
+      "message": "chore: \u5220\u9664 opencli \u6b8b\u7559\u7684 skills-lock.json \u4e0e\u65e7 _download.tar.gz\uff0c\u540c\u6b65 manifest"
+    },
+    {
+      "hash": "61ae895",
+      "type": "chore",
+      "message": "chore: release v4.7.0 [skip ci]"
+    },
+    {
+      "hash": "6bec6e0",
+      "type": "chore",
+      "message": "chore: update manifest to v4.6.6-20261214.1513 [skip ci]"
     }
   ],
   "files": {
