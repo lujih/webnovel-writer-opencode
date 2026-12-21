@@ -224,7 +224,7 @@ fi
 
 ```bash
 # 从章纲提取 intended_strand（统一小写，避免大小写不匹配）
-INTENDED_STRAND=$(python -c "
+INTENDED_STRAND=$(python -X utf8 -c "
 import json
 contract_file = '${PROJECT_ROOT}/.story-system/chapters/chapter_$(printf '%03d' {N}).json'
 try:
@@ -234,8 +234,12 @@ try:
 except: pass
 ")
 
+# 空值不要传给 --intended-strand：argparse 的 choices 会直接报错。
+STRAND_ARGS=()
+if [ -n "$INTENDED_STRAND" ]; then STRAND_ARGS=(--intended-strand "$INTENDED_STRAND"); fi
+
 python -X utf8 "${SCRIPTS_DIR}/skill_runner.py" check-structural \
-  --project-root "${PROJECT_ROOT}" --chapter {N} --intended-strand "${INTENDED_STRAND}" --format json \
+  --project-root "${PROJECT_ROOT}" --chapter {N} "${STRAND_ARGS[@]}" --format json \
   --output "${PROJECT_ROOT}/.webnovel/tmp/structural_check.json"
 ```
 

@@ -275,8 +275,21 @@ _COLON_RE = re.compile(
 _NUMERIC_DELTA_RE = re.compile(
     r"(?P<field>[\u4e00-\u9fff]{1,10}?)\s*"
     r"(?P<op>增加|减少|提升|下降|上涨|下跌|加|减|[+＋\-−])\s*(?:了|至|到)?\s*"
-    r"(?P<num>\d+(?:\.\d+)?)\s*(?P<unit>%|点|次|个|颗|枚|份|晚|天|年|月|日)?\s*$"
+    r"(?P<num>\d+(?:\.\d+)?)\s*"
+    r"(?P<unit>%|点|次|个|颗|枚|份|晚|天|年|月|日|段|章|页|行|字|条|位|层|级|成|倍|"
+    r"小时|分钟|斤|公斤|米|里)?\s*$"
 )
+#: 数值迁移：`好评值 655 → 855`、`寿命 24 年 → 23 年`。
+#: observer 常在力量突破段列出「不是突破」的数值变化并加【…】注解，
+#: 旧实现整行丢弃（issue #37）。
+_ARROW_TRANSITION_RE = re.compile(
+    r"(?P<field>[\u4e00-\u9fffA-Za-z_]{1,12}?)\s*[：:]?\s*"
+    r"(?P<old>[+\-−]?\d+(?:\.\d+)?\s*[\u4e00-\u9fff%]{0,3}?)\s*"
+    r"(?:→|->|⇒|➜|➔)\s*"
+    r"(?P<new>[+\-−]?\d+(?:\.\d+)?\s*[\u4e00-\u9fff%]{0,3})"
+)
+#: 行尾注解：`（周结算本周 +200）`、`【数值变化，不是力量突破】`
+_TRAILING_NOTE_RE = re.compile(r"(?:[（(][^（）()]*[）)]|【[^】]*】)\s*$")
 _REMAINING_RE = re.compile(
     r"^(?:「(?P<prefix>[^」]{1,16})」\s*[，,]?\s*)?"
     r"(?P<field>[\u4e00-\u9fffA-Za-z_]{0,12}?)\s*"
@@ -386,6 +399,21 @@ def _parse_clause_changes(clause: str, depth: int = 0) -> list[dict]:
         ):
             return
         changes.append(normalized)
+
+    # 0) 数值迁移 `X 655 → 855（备注）【备注】`：先剥注解再匹配箭头。
+    stripped = text
+    while True:
+        reduced = _TRAILING_NOTE_RE.sub("", stripped).strip()
+        if reduced == stripped:
+            break
+        stripped = reduced
+    m = _ARROW_TRANSITION_RE.search(stripped)
+    if m:
+        field = _strip_field_prefix(m.group("field"))
+        old_val = m.group("old").strip()
+        new_val = m.group("new").strip()
+        if field and old_val and new_val:
+            add({"field": field, "old": old_val, "new": new_val})
 
     # 1) 「境界从斗者变为斗师」——字段最多 8 字，旧/新值长度受限，避免在长散文里
     #    把「用上午从炎烈处…变为…」误当成状态变化（真实 raw facts 实测）。
@@ -693,14 +721,14 @@ def _extract_power_breakthroughs(lines: list[str], known: dict[str, dict], chapt
         if not parsed:
             continue
         name, eid_raw, desc = parsed
+        eid = (
+            _resolve_entity(name, known)
+            if not eid_raw or eid_raw in ("未知", "新")
+            else _resolve_entity(eid_raw, known)
+        )
         m = re.match(r"^从(.+?)(?:突破至|突破到|晋升至|晋升为|升至)(.+)$", desc)
         if m:
             old_realm, new_realm = m.groups()
-            eid = (
-                _resolve_entity(name, known)
-                if not eid_raw or eid_raw in ("未知", "新")
-                else _resolve_entity(eid_raw, known)
-            )
             events.append({
                 "event_id": f"evt-ch{chapter:03d}-power-{len(events):03d}",
                 "chapter": chapter,
@@ -712,6 +740,26 @@ def _extract_power_breakthroughs(lines: list[str], known: dict[str, dict], chapt
                     "old_realm": old_realm.strip(),
                     "new_realm": new_realm.strip(),
                 },
+            })
+            continue
+        # 不是突破：observer 有时把「数值/排名/钱财变化」也列在力量突破段，
+        # 并注明【不是力量突破】。这些是真实状态变化，不能整行丢弃
+        # （issue #37）。按角色状态变化解析，取不到结构才放弃。
+        changes = _parse_state_changes(desc)
+        if changes:
+            payload: dict = {
+                "entity_id": eid,
+                "entity_name": name.strip(),
+                "description": desc,
+                "state_changes": changes,
+            }
+            payload.update(changes[0])
+            events.append({
+                "event_id": f"evt-ch{chapter:03d}-power-{len(events):03d}",
+                "chapter": chapter,
+                "event_type": "character_state_changed",
+                "subject": eid,
+                "payload": payload,
             })
     return events
 

@@ -9,6 +9,55 @@ from pathlib import Path
 from typing import Any
 
 
+_STRAND_ALIASES = {
+    "quest": "quest", "主线": "quest", "任务线": "quest", "探索": "quest", "冒险": "quest",
+    "fire": "fire", "感情线": "fire", "情感线": "fire", "爱情线": "fire", "关系线": "fire",
+    "constellation": "constellation", "世界观": "constellation", "世界观线": "constellation",
+    "群像": "constellation", "设定揭示": "constellation",
+}
+
+
+def _normalize_strand(value: Any) -> str:
+    return _STRAND_ALIASES.get(str(value or "").strip().lower(), "")
+
+
+def _contract_file(project_root: Path, chapter: int) -> Path | None:
+    for name in (f"chapter_{chapter:03d}.json", f"chapter_{chapter:04d}.json",
+                 f"chapter_{chapter}.json"):
+        candidate = project_root / ".story-system" / "chapters" / name
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def _contract_strand(project_root: Path, chapter: int) -> str:
+    """从章级合同读取本章计划 strand（权威来源）。
+
+    issue #38：`--intended-strand` 由调用方随意传入即可翻转 strand_balance
+    的结论，绕过成本为零。合同里的 `chapter_directive.strand` 才是计划值。
+    """
+    path = _contract_file(project_root, chapter)
+    if path is None:
+        return ""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return ""
+    if not isinstance(data, dict):
+        return ""
+    containers = [data]
+    for key in ("chapter_directive", "chapter_meta", "meta"):
+        value = data.get(key)
+        if isinstance(value, dict):
+            containers.append(value)
+    for container in containers:
+        for key in ("strand", "dominant_strand", "intended_strand"):
+            strand = _normalize_strand(container.get(key))
+            if strand:
+                return strand
+    return ""
+
+
 def run_checks(project_root: Path, chapter: int, intended_strand: str = "") -> dict[str, Any]:
     checks = []
     state, load_error = _load_state(project_root)
@@ -28,7 +77,11 @@ def run_checks(project_root: Path, chapter: int, intended_strand: str = "") -> d
             ),
         })
 
-    checks.append(_check_strand_balance(state, chapter, intended_strand))
+    checks.append(_check_strand_balance(
+        state, chapter, intended_strand,
+        contract_strand=_contract_strand(project_root, chapter),
+        project_root=project_root,
+    ))
     checks.append(_check_entity_freshness(state, chapter))
     checks.append(_check_memory_bloat(project_root))
     checks.append(_check_debt_burden(state, project_root, chapter))
@@ -64,7 +117,13 @@ def _load_state(project_root: Path) -> tuple[dict, Exception | None]:
         return {}, exc
 
 
-def _check_strand_balance(state: dict, chapter: int, intended_strand: str = "") -> dict:
+def _check_strand_balance(
+    state: dict,
+    chapter: int,
+    intended_strand: str = "",
+    contract_strand: str = "",
+    project_root: Path | None = None,
+) -> dict:
     tracker = state.get("strand_tracker") or {}
     history = tracker.get("history") or []
     result = {
@@ -78,18 +137,49 @@ def _check_strand_balance(state: dict, chapter: int, intended_strand: str = "") 
     if not history:
         return result
 
+    intended_strand = _normalize_strand(intended_strand) or str(intended_strand or "").strip().lower()
+    # 传参与合同冲突时直接阻断：调用方不能用一个自选字符串改变判定。
+    if intended_strand and contract_strand and intended_strand != contract_strand:
+        result["passed"] = False
+        result["detail"] = (
+            f"--intended-strand={intended_strand} 与合同 chapter_directive.strand="
+            f"{contract_strand} 不一致"
+        )
+        result["fix"] = (
+            "不要手传 strand：从章级合同读取，或修正合同/调用方。"
+            "用不同值翻转 strand_balance 结论等于绕过门禁。"
+        )
+        return result
+    effective_strand = contract_strand or intended_strand
+
     # count consecutive same dominant
     last = history[-1].get("dominant", "")
+    streak_chapters = []
     consecutive = 0
     for entry in reversed(history):
         if entry.get("dominant") == last:
             consecutive += 1
+            streak_chapters.append(_safe_int(entry.get("chapter")))
         else:
             break
     if last == "quest" and consecutive > 5:
-        if intended_strand in ("fire", "constellation"):
+        planned = _quest_arc_is_planned(project_root, streak_chapters)
+        if planned:
+            # 卷纲本身排了连续 quest 弧：按计划判定，不按实际连续计数阻断。
             result["passed"] = True
-            result["detail"] = f"quest 连续主导 {consecutive} 章（上限 5 章），但本章已设定为 {intended_strand} 线，正在修复中"
+            result["severity"] = "warning"
+            result["detail"] = (
+                f"quest 连续主导 {consecutive} 章（上限 5 章），但各章合同均计划为 "
+                f"quest 弧，不按漂移阻断"
+            )
+            result["fix"] = "如非计划内，请调整卷纲/章纲的 strand 分配"
+            return result
+        if effective_strand in ("fire", "constellation"):
+            result["passed"] = True
+            result["detail"] = (
+                f"quest 连续主导 {consecutive} 章（上限 5 章），"
+                f"但本章合同设定为 {effective_strand} 线，正在修复中"
+            )
             result["fix"] = ""
             return result
         result["passed"] = False
@@ -98,9 +188,9 @@ def _check_strand_balance(state: dict, chapter: int, intended_strand: str = "") 
         return result
 
     # If intended_strand matches the missing strand, this chapter is actively fixing it
-    if intended_strand:
+    if effective_strand:
         last_const = _safe_int(tracker.get("last_constellation_chapter"))
-        if intended_strand == "constellation" and (last_const == 0 or chapter - last_const > 8):
+        if effective_strand == "constellation" and (last_const == 0 or chapter - last_const > 8):
             result["passed"] = True
             detail_msg = "本章已设定为 constellation 线，正在修复中"
             if last_const == 0:
@@ -112,7 +202,7 @@ def _check_strand_balance(state: dict, chapter: int, intended_strand: str = "") 
             return result
         # Similarly for fire strand intent
         last_fire = _safe_int(tracker.get("last_fire_chapter"))
-        if intended_strand == "fire" and (last_fire == 0 or chapter - last_fire > 8):
+        if effective_strand == "fire" and (last_fire == 0 or chapter - last_fire > 8):
             result["passed"] = True
             detail_msg = "本章已设定为 fire 线，正在修复中"
             if last_fire == 0:
@@ -137,6 +227,28 @@ def _check_strand_balance(state: dict, chapter: int, intended_strand: str = "") 
             result["fix"] = "安排世界观展示内容"
 
     return result
+
+
+def _quest_arc_is_planned(project_root: Path | None, streak_chapters: list[int]) -> bool:
+    """判断连续 quest 弧是否是卷纲计划内的。
+
+    只看 state 里的实际 dominant 无法区分「写偏了」与「卷纲本来就这么排」。
+    这里回查各章合同的计划 strand：全部为 quest 才算计划内（至少要有 2 份
+    合同可读，否则证据不足，仍按漂移处理）。
+    """
+    if project_root is None:
+        return False
+    numbers = [n for n in streak_chapters if n > 0]
+    planned = 0
+    checked = 0
+    for number in numbers:
+        strand = _contract_strand(project_root, number)
+        if not strand:
+            continue
+        checked += 1
+        if strand == "quest":
+            planned += 1
+    return checked >= 2 and planned == checked
 
 
 def _check_entity_freshness(state: dict, chapter: int) -> dict:

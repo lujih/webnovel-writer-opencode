@@ -98,21 +98,22 @@ fi
 
 ### 准备：结构自检
 
-从章纲提取 intended_strand，运行结构自检。blocking 未通过则阻断流程。
+从**章级合同**读取 intended_strand（不要从 strand_tracker 或手填值推断），运行结构自检。blocking 未通过则阻断流程。
 
 ```bash
 INTENDED_STRAND="$(python -X utf8 -c "
-import json, sys
-state = json.load(open('${PROJECT_ROOT}/.webnovel/state.json','r',encoding='utf-8'))
-chapters = state.get('strand_tracker',{}).get('history',[])
-for entry in reversed(chapters):
-    if isinstance(entry, dict) and entry.get('intended_strand'):
-        print(entry['intended_strand'])
-        break
+import json
+try:
+    d = json.load(open('${PROJECT_ROOT}/.story-system/chapters/chapter_$(printf '%03d' {chapter_num}).json', encoding='utf-8'))
+except Exception:
+    d = {}
+print((d.get('chapter_directive') or {}).get('strand', '').strip().lower())
 ")"
+STRAND_ARGS=()
+if [ -n "$INTENDED_STRAND" ]; then STRAND_ARGS=(--intended-strand "$INTENDED_STRAND"); fi
 python -X utf8 "${SCRIPTS_DIR}/skill_runner.py" check-structural \
   --project-root "${PROJECT_ROOT}" --chapter {chapter_num} \
-  --intended-strand "${INTENDED_STRAND:-quest}" --format json \
+  "${STRAND_ARGS[@]}" --format json \
   --output "${PROJECT_ROOT}/.webnovel/tmp/structural_check.json"
 ```
 
