@@ -391,9 +391,16 @@ class StateManager:
                         chapter_status[chapter_key] = pending_status
 
                 # v5.1 引入: 强制使用 SQLite 模式，移除大数据字段
-                # 确保 state.json 中不存在这些膨胀字段
-                for field in ["entities_v3", "alias_index", "state_changes", "structured_relationships"]:
-                    disk_state.pop(field, None)
+                # 确保 state.json 中不存在这些膨胀字段。
+                # 但先留一份：下面 SQLite 同步失败时它们必须回到磁盘，否则进程
+                # 退出后只剩 .bak / 事件日志可恢复（2026-12-21 审查 CODE-1）。
+                _migrated_fields = [
+                    "entities_v3", "alias_index", "state_changes", "structured_relationships",
+                ]
+                _preserved_migrated = {
+                    field: disk_state.pop(field)
+                    for field in _migrated_fields if field in disk_state
+                }
                 # 标记已迁移
                 disk_state["_migrated_to_sqlite"] = True
 
@@ -470,6 +477,18 @@ class StateManager:
                 # v5.1 引入: 同步到 SQLite（失败时保留 pending 以便重试）
                 sqlite_pending_snapshot = self._snapshot_sqlite_pending()
                 sqlite_sync_ok = self._sync_to_sqlite()
+
+                if not sqlite_sync_ok and _preserved_migrated:
+                    # 同步失败：把刚移除的字段写回磁盘（backup=False，别用已 pop 的
+                    # 版本覆盖掉上一份完好的 .bak），pending 在下面恢复以便重试。
+                    disk_state.update(_preserved_migrated)
+                    try:
+                        atomic_write_json(
+                            self.config.state_file, disk_state,
+                            use_lock=False, backup=False,
+                        )
+                    except Exception as exc:
+                        logger.error("SQLite 同步失败且 state.json 回填失败: %s", exc)
 
                 # 同步内存为磁盘最新快照
                 self._state = disk_state

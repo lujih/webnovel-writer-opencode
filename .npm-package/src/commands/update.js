@@ -11,7 +11,7 @@
  *    只有新目录就位后才清理备份。
  */
 
-import { existsSync, unlinkSync, createWriteStream, mkdirSync, readFileSync, writeFileSync, rmSync, mkdtempSync, renameSync } from 'node:fs';
+import { existsSync, unlinkSync, createWriteStream, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { get as httpsGet } from 'node:https';
@@ -27,19 +27,14 @@ import {
   sha256File,
   looksLikeSha256,
 } from '../core/integrity.js';
+import {
+  createStagingDir,
+  validateStaged,
+  replaceOpencodeAtomically,
+  writeStagedVersion,
+} from '../core/install.js';
 
 const __pkgRoot = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
-
-function getInstallerVersion() {
-  try {
-    const mf = join(__pkgRoot, 'package.json');
-    if (existsSync(mf)) {
-      const { version } = JSON.parse(readFileSync(mf, 'utf-8'));
-      if (version) return version;
-    }
-  } catch {}
-  return '0.0.0';
-}
 
 const REPO = 'lujih/webnovel-writer-opencode';
 const BRANCH = 'master';
@@ -140,68 +135,7 @@ async function installPythonDeps(cwd) {
   });
 }
 
-// ── 原子替换 ─────────────────────────────────────────────
-/**
- * 在工作区同目录建一个临时 staging 目录（同一文件系统，rename 才是原子的）。
- */
-function createStagingDir(cwd) {
-  return mkdtempSync(join(cwd, '.opencode-update-'));
-}
-
-/**
- * 校验 staging 里解出来的是一棵可用的 .opencode 树。
- */
-function validateStaged(staging, count) {
-  if (!count) throw new Error('压缩包为空');
-  if (!existsSync(join(staging, 'scripts', 'webnovel.py'))) {
-    throw new Error('解压结果缺少 scripts/webnovel.py');
-  }
-  if (!existsSync(join(staging, 'version.json')) && !existsSync(join(staging, 'opencode.json'))) {
-    throw new Error('解压结果缺少 opencode.json');
-  }
-}
-
-/**
- * 把版本信息写进 staging（替换前写好，替换后立即是完整安装）。
- */
-function writeStagedVersion(staging, source) {
-  const meta = {
-    installer: getInstallerVersion(),
-    source,
-    timestamp: new Date().toISOString(),
-  };
-  writeFileSync(join(staging, 'version.json'), JSON.stringify(meta, null, 2), 'utf-8');
-}
-
-/**
- * 用 staging 替换 .opencode/：
- *   1. 旧 .opencode/ rename 成备份（不删除）
- *   2. staging rename 成 .opencode/
- *   3. 只有第 2 步成功才删除备份；第 2 步失败则把备份 rename 回来
- *
- * 任一步失败都保留（或恢复）旧安装。相比此前先删除旧目录再解压，
- * 中途崩溃不会留下空的 .opencode/（issue #36）。
- */
-function replaceOpencodeAtomically(cwd, staging) {
-  const dest = join(cwd, '.opencode');
-  const backup = `${dest}.old-${process.pid}-${Date.now()}`;
-  let movedOld = false;
-  try {
-    if (existsSync(dest)) {
-      renameSync(dest, backup);
-      movedOld = true;
-    }
-    renameSync(staging, dest);
-  } catch (err) {
-    if (movedOld && !existsSync(dest) && existsSync(backup)) {
-      try { renameSync(backup, dest); } catch {}
-    }
-    throw err;
-  }
-  if (movedOld) {
-    try { rmSync(backup, { recursive: true, force: true }); } catch {}
-  }
-}
+// 原子替换 / staging 校验在 src/core/install.js，与 init 共用。
 
 export async function update(options = {}) {
   const cwd = process.cwd();
@@ -251,7 +185,7 @@ export async function update(options = {}) {
         process.exit(1);
       }
       try {
-        writeStagedVersion(staging, 'offline');
+        writeStagedVersion(staging, 'offline', __pkgRoot);
         replaceOpencodeAtomically(cwd, staging);
       } catch (e) {
         s.fail(`替换失败: ${e.message}`);
@@ -319,7 +253,7 @@ export async function update(options = {}) {
         process.exit(1);
       }
       try {
-        writeStagedVersion(staging, 'network');
+        writeStagedVersion(staging, 'network', __pkgRoot);
         replaceOpencodeAtomically(cwd, staging);
       } catch (e) {
         es.fail('替换失败');

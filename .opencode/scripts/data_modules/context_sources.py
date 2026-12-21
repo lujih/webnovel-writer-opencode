@@ -428,7 +428,7 @@ class ContextSourcesMixin:
                 if text:
                     parts.append(f"## {f.stem}\n\n{text}")
             except Exception:
-                continue
+                continue  # noqa: silent - 单个参考文件读失败不应中断整段组装
         return "\n\n---\n\n".join(parts)
 
     def _load_summary_text(self, chapter: int, snippet_chars: Optional[int] = None) -> Optional[Dict[str, Any]]:

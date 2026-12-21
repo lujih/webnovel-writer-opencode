@@ -18,6 +18,11 @@ from pathlib import Path
 
 import pytest
 
+try:  # pytest 以 data_modules.tests.* 导入
+    from .opencode_permission_semantics import effect_of, resource_matches
+except ImportError:  # 直接以脚本方式导入测试模块
+    from opencode_permission_semantics import effect_of, resource_matches
+
 REPO_ROOT = Path(__file__).resolve().parents[4]
 AGENTS_DIR = REPO_ROOT / ".opencode" / "agents"
 
@@ -45,26 +50,17 @@ def _rules(path: Path) -> list[tuple[str, str, str]]:
     ]
 
 
-def _effect_of(rules, action, resource="*", default="ask"):
+def _effect_of(rules, action, resource="*", default="ask", case_sensitive=None):
     """最后命中的规则生效（V2 语义）。
 
-    匹配规则：规则的 action 等于查询 action，或规则 action 为 `*`（兜底）；
-    再看 resource——查询用固定 resource 时，规则的 resource 也要匹配
-    （`*` 通配一切，其余按字面量比）。
+    匹配语义统一由 `opencode_permission_semantics` 提供（整路径通配、
+    `*` 可跨 `/`、Windows 不区分大小写），不再在本文件里自建一套。
 
-    这里刻意只查**单个 action + 单个 resource** 的最终效果，因为测试要的
-    是「某条具体规则有没有被后面的规则盖掉」——例如 SSOT 的
-    `edit: *.webnovel/state.json deny` 排在 `edit: * allow` 之后，
-    对该具体路径而言 deny 生效，但对普通章节文件的 edit 仍是 allow。
+    `resource="*"` 表示「任意具体资源」：只有通配规则 `*` 会命中它，
+    用来回答「这个 action 总体上放不放行」；传具体路径时则回答
+    「对这条路径，最后生效的是哪条规则」。
     """
-    effect = default
-    for rule_action, rule_resource, rule_effect in rules:
-        if rule_action not in (action, "*"):
-            continue
-        if rule_resource != "*" and rule_resource != resource:
-            continue
-        effect = rule_effect
-    return effect
+    return effect_of(rules, action, resource, default, case_sensitive)
 
 
 @pytest.fixture(params=AGENT_FILES, ids=lambda p: p.name)
@@ -143,6 +139,29 @@ class TestSSOTProtectedPaths:
         ".story-system/master_setting.json",
     )
 
+    #: 逻辑后缀 → 权限规则里的资源模式。目录型必须带尾部 `*`，
+    #: MASTER_SETTING 用真实大小写（POSIX 区分大小写）。
+    PERMISSION_RESOURCES = {
+        ".webnovel/state.json": "*.webnovel/state.json",
+        ".webnovel/index.db": "*.webnovel/index.db",
+        ".webnovel/vectors.db": "*.webnovel/vectors.db",
+        ".webnovel/memory_scratchpad.json": "*.webnovel/memory_scratchpad.json",
+        ".story-system/events/": "*.story-system/events/*",
+        ".story-system/commits/": "*.story-system/commits/*",
+        ".story-system/master_setting.json": "*.story-system/MASTER_SETTING.json",
+    }
+
+    #: 每个边界的真实落盘路径（文件而不是目录）。
+    REAL_PATHS = {
+        ".webnovel/state.json": "E:/book/.webnovel/state.json",
+        ".webnovel/index.db": "E:/book/.webnovel/index.db",
+        ".webnovel/vectors.db": "E:/book/.webnovel/vectors.db",
+        ".webnovel/memory_scratchpad.json": "E:/book/.webnovel/memory_scratchpad.json",
+        ".story-system/events/": "E:/book/.story-system/events/0001.event.json",
+        ".story-system/commits/": "E:/book/.story-system/commits/ch0001.json",
+        ".story-system/master_setting.json": "E:/book/.story-system/MASTER_SETTING.json",
+    }
+
     def _edit_agents(self):
         return [p for p in AGENT_FILES if _effect_of(_rules(p), "edit") == "allow"]
 
@@ -151,7 +170,7 @@ class TestSSOTProtectedPaths:
 
     @pytest.mark.parametrize("suffix", PROTECTED)
     def test_protected_path_denied_for_every_editing_agent(self, suffix):
-        resource = f"*{suffix}"
+        resource = self.PERMISSION_RESOURCES[suffix]
         for path in self._edit_agents():
             matching = [r for r in _rules(path)
                         if r[0] == "edit" and r[1] == resource]
@@ -161,6 +180,15 @@ class TestSSOTProtectedPaths:
                 f"{path.name}: {resource} 的最后一条规则不是 deny，"
                 "会被前面的 edit allow 盖过"
             )
+
+    @pytest.mark.parametrize("suffix", PROTECTED)
+    def test_permission_resource_matches_real_path(self, suffix):
+        """模式必须命中真正会被写的文件——目录模式只等于目录自身（OC-1）。"""
+        resource = self.PERMISSION_RESOURCES[suffix]
+        sample = self.REAL_PATHS[suffix]
+        assert resource_matches(resource, sample, case_sensitive=True), (
+            f"{resource} 匹配不到真实路径 {sample}"
+        )
 
     def test_deny_comes_after_the_edit_allow(self, agent):
         rules = _rules(agent)

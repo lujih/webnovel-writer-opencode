@@ -39,6 +39,8 @@
  *     即便已安装也不用：形状要求用原生 default export 就满足，引入它没有收益。
  */
 
+import { readFileSync, statSync } from 'node:fs'
+
 const PROTECTED_SUFFIXES = [
   '.webnovel/state.json',
   '.webnovel/index.db',
@@ -47,17 +49,6 @@ const PROTECTED_SUFFIXES = [
   '.story-system/commits/',
   '.story-system/events/',
   '.story-system/master_setting.json',
-]
-
-const ALLOWED_MARKERS = [
-  'webnovel.py',
-  'chapter-commit',
-  'write-gate',
-  'projections retry',
-  'projections replay',
-  'chapter_commit_service',
-  'state_projection_writer',
-  'atomic_write_json',
 ]
 
 export const PLUGIN_ID = 'webnovel.write-guard'
@@ -91,10 +82,40 @@ function isDisabled() {
   )
 }
 
+/**
+ * 按**路径段**判断，而不是子串。
+ *
+ * 子串匹配把 `state.json.bak`、`my.webnovel/state.json.txt` 也当成受保护文件
+ * （误杀）；误杀会让用户干脆关掉整层守卫。目录型后缀（以 `/` 结尾）只要
+ * 出现在路径中即可，文件型必须是路径末尾。
+ */
 function isProtected(filePath) {
   if (!filePath) return false
-  const normalized = filePath.replace(/\\/g, '/').toLowerCase()
-  return PROTECTED_SUFFIXES.some(suffix => normalized.includes(suffix))
+  const segments = String(filePath)
+    .replace(/\\/g, '/')
+    .toLowerCase()
+    .split('/')
+    .filter(Boolean)
+
+  return PROTECTED_SUFFIXES.some(suffix => {
+    const want = suffix.toLowerCase().replace(/\/$/, '').split('/').filter(Boolean)
+    const mustBeAtEnd = !suffix.endsWith('/')
+    return _hasSegments(segments, want, mustBeAtEnd)
+  })
+}
+
+function _hasSegments(segments, want, mustBeAtEnd) {
+  if (!want.length || segments.length < want.length) return false
+  const start = mustBeAtEnd ? segments.length - want.length : 0
+  const end = mustBeAtEnd ? start : segments.length - want.length
+  for (let i = start; i <= end; i++) {
+    let ok = true
+    for (let j = 0; j < want.length; j++) {
+      if (segments[i + j] !== want[j]) { ok = false; break }
+    }
+    if (ok) return true
+  }
+  return false
 }
 
 /**
@@ -154,12 +175,6 @@ function collectPathCandidates(args, depth = 0) {
     }
   }
   return out
-}
-
-function hasAllowedMarker(command) {
-  if (!command) return false
-  const lower = command.toLowerCase()
-  return ALLOWED_MARKERS.some(marker => lower.includes(marker))
 }
 
 /**
@@ -222,6 +237,45 @@ function joinDestPath(dest, src) {
   if (!base) return d
   return d.endsWith('/') ? `${d}${base}` : `${d}/${base}`
 }
+
+// ── 路径解析（`cd` 之后相对目标会失去受保护后缀）───────────────────────
+
+function normalizePath(p) {
+  const s = String(p || '').replace(/\\/g, '/')
+  const absolute = s.startsWith('/') || /^[A-Za-z]:(\/|$)/.test(s)
+  const out = []
+  for (const part of s.split('/')) {
+    if (!part || part === '.') continue
+    if (part === '..') {
+      if (out.length && out[out.length - 1] !== '..') out.pop()
+      else if (!absolute) out.push('..')
+    } else {
+      out.push(part)
+    }
+  }
+  let res = out.join('/')
+  if (absolute && !/^[A-Za-z]:/.test(res)) res = '/' + res
+  return res
+}
+
+function isAbsoluteLike(p) {
+  const s = String(p || '')
+  return /^[A-Za-z]:[\\/]/.test(s) || /^[\\/]/.test(s) ||
+    /^~([\\/]|$)/.test(s) || s.startsWith('$HOME')
+}
+
+function joinPath(cwd, target) {
+  if (!cwd) return normalizePath(target)
+  if (isAbsoluteLike(target)) return normalizePath(target)
+  return normalizePath(`${cwd}/${target}`)
+}
+
+/** 会写文件的命令名（用于 find -exec / xargs 的下游判定）。 */
+const WRITE_COMMANDS = new Set([
+  'rm', 'rmdir', 'mv', 'cp', 'copy', 'move', 'tee', 'dd', 'truncate', 'touch',
+  'sed', 'perl', 'set-content', 'add-content', 'out-file', 'clear-content',
+  'remove-item', 'rename-item', 'move-item', 'copy-item', 'unlink', 'shred',
+])
 
 /** 简化 shell 词法：保留引号内文本为一个词，把重定向符拆成独立 token。 */
 function tokenizeShell(text) {
@@ -566,8 +620,11 @@ function collectNodeWriteTargets(code, ctx) {
 }
 
 function addTarget(ctx, target, source) {
-  const clean = String(target || '').trim()
-  if (clean) ctx.writeTargets.push({ target: clean, source })
+  let clean = String(target || '').trim()
+  if (!clean) return
+  // 相对目标先按当前 shell 工作目录解析：`cd .webnovel && rm state.json`
+  if (ctx.cwd && !isAbsoluteLike(clean)) clean = joinPath(ctx.cwd, clean)
+  ctx.writeTargets.push({ target: clean, source })
 }
 
 function powerShellTargets(args) {
@@ -588,6 +645,57 @@ function powerShellTargets(args) {
     out.push(a)
   }
   return out
+}
+
+/**
+ * `python x.py` / `node x.js`：读脚本内容再复用内联代码的分析器。
+ *
+ * 为什么必须做：受保护路径可以只出现在脚本文件里，命令行完全看不到它。
+ * 项目自己的 CLI（`.opencode/scripts/`）是受信任的写入通道，直接跳过——
+ * 静态分析它只会把正常的 chapter-commit 判成越权。
+ */
+function analyzeInterpreterScript(args, ctx, kind) {
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]
+    if (a.startsWith('-')) {
+      if (['-r', '--require', '--loader', '--import', '-W', '-X'].includes(a)) i++
+      continue
+    }
+    if (kind === 'python' && /\.py$/i.test(a)) {
+      runScriptAnalysis(a, ctx, collectPythonWriteTargets)
+    } else if (kind === 'node' && /\.(js|mjs|cjs)$/i.test(a)) {
+      runScriptAnalysis(a, ctx, collectNodeWriteTargets)
+    }
+    return
+  }
+}
+
+function runScriptAnalysis(scriptPath, ctx, collector) {
+  const resolved = joinPath(ctx.cwd, scriptPath)
+  const normalized = resolved.replace(/\\/g, '/').toLowerCase()
+  if (normalized.includes('/.opencode/scripts/') ||
+      normalized.startsWith('.opencode/scripts/')) {
+    return
+  }
+  let stat = null
+  try {
+    stat = statSync(resolved)
+  } catch (e) {
+    // 文件不存在：宿主会自己报错，不算“无法判断”（否则 `python webnovel.py`
+    // 这种相对路径写错一次就会把所有命令拦下）。
+    if (!e || e.code !== 'ENOENT') ctx.state.uncertain = true
+    return
+  }
+  if (!stat.isFile() || stat.size > 256 * 1024) {
+    // 存在但读不了 / 太大：不能假装它是安全的
+    ctx.state.uncertain = true
+    return
+  }
+  try {
+    collector(readFileSync(resolved, 'utf8'), ctx)
+  } catch {
+    ctx.state.uncertain = true
+  }
 }
 
 function analyzeShellSegment(tokens, ctx) {
@@ -621,6 +729,48 @@ function analyzeShellSegment(tokens, ctx) {
   const nonFlag = args.filter(a => a && !a.startsWith('-') && a !== '--')
   const firstNonFlag = nonFlag[0]
   const lastNonFlag = nonFlag[nonFlag.length - 1]
+
+  // 工作目录是 shell 的隐式状态：`cd .webnovel && rm state.json` 里
+  // 目标字符串只有 `state.json`，不含任何受保护后缀。按段顺序跟踪。
+  if (['cd', 'chdir', 'pushd', 'set-location', 'sl'].includes(cmd)) {
+    const dest = args.find(a => !a.startsWith('-') && a !== '--')
+    ctx.cwd = dest ? joinPath(ctx.cwd, dest) : ''
+    return
+  }
+  if (cmd === 'popd') {
+    ctx.cwd = ''   // 目录栈无法静态还原，退回未知
+    return
+  }
+
+  if (cmd === 'find' || cmd === 'fd') {
+    const roots = []
+    for (const a of args) {
+      if (a.startsWith('-') || a === '(' || a === '!' || a === '\\(') break
+      roots.push(a)
+    }
+    const deleting = args.includes('-delete')
+    const execIdx = args.findIndex(a => a === '-exec' || a === '-execdir')
+    const execWrites = execIdx >= 0 && WRITE_COMMANDS.has(baseName(args[execIdx + 1]))
+    if (!deleting && !execWrites) return
+    const nameIdx = args.findIndex(a => a === '-name' || a === '-iname')
+    const namePattern = nameIdx >= 0 ? String(args[nameIdx + 1] || '') : ''
+    for (const root of roots) {
+      if (namePattern && !/[*?[\]]/.test(namePattern)) {
+        addTarget(ctx, `${root}/${namePattern}`, 'find')
+      } else {
+        // 名字是通配或没给：无法确定最终目标，保守标记
+        addTarget(ctx, root, 'find')
+        ctx.state.uncertain = true
+      }
+    }
+    return
+  }
+
+  if (cmd === 'xargs') {
+    const downstream = baseName(args.find(a => !a.startsWith('-')) || '')
+    if (WRITE_COMMANDS.has(downstream)) ctx.state.uncertain = true
+    return
+  }
 
   if (cmd === 'tee') {
     nonFlag.forEach(a => addTarget(ctx, a, 'tee'))
@@ -692,11 +842,16 @@ function analyzeShellSegment(tokens, ctx) {
         ctx.state.codeHandled = true
         return
       }
-      if (args[i] === '-m' || args[i] === '-X') {
+      if (args[i] === '-m') {
+        // 模块执行：模块源码不在命令行里，静态分析无从下手
+        return
+      }
+      if (args[i] === '-X' || args[i] === '-W') {
         i++
         continue
       }
     }
+    analyzeInterpreterScript(args, ctx, 'python')
     return
   }
   if (['node', 'nodejs', 'bun', 'deno'].includes(cmd)) {
@@ -707,6 +862,7 @@ function analyzeShellSegment(tokens, ctx) {
         return
       }
     }
+    analyzeInterpreterScript(args, ctx, 'node')
     return
   }
   if (['bash', 'sh', 'zsh', 'dash', 'pwsh', 'powershell'].includes(cmd)) {
@@ -741,7 +897,10 @@ function analyzeCommand(command, ctx, depth) {
   flush()
   for (const h of heredocs) {
     const marker = String(h.markerLine || '').toLowerCase()
-    if (/(^|[\s;&|])(?:[^\s;&|]*\/)?(?:python[\d.]*|py)(\s|$)/.test(marker)) {
+    if (/\bgit\s+apply\b/.test(marker)) {
+      // 补丁正文里的 `*** Update File:` / `+++ b/...` 才是真正的写入目标
+      extractPatchTargets(h.body).forEach(t => addTarget(ctx, t, 'git-apply'))
+    } else if (/(^|[\s;&|])(?:[^\s;&|]*\/)?(?:python[\d.]*|py)(\s|$)/.test(marker)) {
       ctx.state.codeHandled = true
       collectPythonWriteTargets(h.body, ctx)
     } else if (/(^|[\s;&|])(?:[^\s;&|]*\/)?(?:node|nodejs|bun|deno)(\s|$)/.test(marker)) {
@@ -763,13 +922,18 @@ function findProtectedBashWrite(command) {
   const lower = String(command).toLowerCase().replace(/\\/g, '/')
   // 目录形式（`cp ... .webnovel/`）不含完整受保护后缀，也必须进入分析；
   // 真正的拦截仍由解析出的写入目标决定。
-  if (!hasProtectedSuffixIn(command) && !lower.includes('.webnovel') && !lower.includes('.story-system')) {
+  const mentionsProtected = hasProtectedSuffixIn(command) ||
+    lower.includes('.webnovel') || lower.includes('.story-system')
+  // 解释器执行脚本文件时，受保护路径可能只写在脚本内容里。
+  const runsScript = /\b(python[\d.]*|py|node|nodejs|bun|deno)\b[^\n|;&]*(\.py|\.js|\.mjs|\.cjs)\b/i.test(command)
+  if (!mentionsProtected && !runsScript) {
     return null
   }
   const ctx = {
     writeTargets: [],
     state: { uncertain: false, writeCalls: 0, codeHandled: false },
     depth: 0,
+    cwd: '',
   }
   analyzeCommand(command, ctx, 0)
   for (const item of ctx.writeTargets) {
@@ -849,7 +1013,6 @@ export function guard(tool, args) {
         `WEBNOVEL_DISABLE_WRITE_GUARD=1；在 Bash 命令里加此前缀只影响子进程，不会改变守卫判定。`
       )
     }
-    if (hasAllowedMarker(command)) return
   }
 }
 

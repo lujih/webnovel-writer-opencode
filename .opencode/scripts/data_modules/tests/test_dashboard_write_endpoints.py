@@ -189,6 +189,21 @@ class TestFileWrite:
         assert backup.is_file(), "写入前应留有 .bak"
         assert backup.read_text(encoding="utf-8") == "原文"
 
+    def test_backup_failure_is_reported(self, client, project: Path):
+        """备份失败不阻断写入，但调用方必须看得见（没有 .bak 就没有回滚点）。"""
+        chapter = self._seed_chapter(project)
+        backup = chapter.with_suffix(chapter.suffix + ".bak")
+        backup.mkdir()  # 目标已是目录 → 备份写入必然失败
+        response = client.put(
+            "/api/files/write", headers=ORIGIN,
+            json={"path": "正文/第1卷/第0001章-测试.md", "content": "新内容"},
+        )
+        assert response.status_code == 200
+        body = response.json()
+        assert body["backup"] is False
+        assert "warning" in body
+        assert chapter.read_text(encoding="utf-8") == "新内容"
+
     def test_outside_allowed_dirs_rejected(self, client, project: Path):
         secret = project / ".webnovel" / "state.json"
         before = secret.read_text(encoding="utf-8")

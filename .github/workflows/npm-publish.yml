@@ -12,6 +12,12 @@ on:
   # 靠制造空提交来触发，那类提交会污染 master 历史。
   workflow_dispatch:
 
+# 同一时间只允许一个发布任务：branch 路径与 tag 路径会在同一次推送里前后脚
+# 启动，并发时两者共享 npm dist-tag 与 git tag 这两个外部状态，顺序不可假设。
+concurrency:
+  group: npm-publish
+  cancel-in-progress: false
+
 jobs:
   publish:
     runs-on: ubuntu-latest
@@ -41,51 +47,54 @@ jobs:
       - name: 升级 npm 以支持 Trusted Publishing
         run: npm install -g npm@latest && npm --version
 
-      - name: 构建离线包
-        run: node scripts/build-bundle.js
-
-      - name: 验证
-        run: node scripts/verify-bundle.js
-
-      - name: 确定版本号
+      # 先算版本再构建：HEAD 已有 tag 时本路径直接让位，不必白跑一次打包。
+      - name: 确定版本号与发布通道
+        id: ver
         run: |
           set -euo pipefail
           PKG="@cszx/webnovel-writer-opencode"
 
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
-            # tag 推送: 直接用 tag 版本
+            # tag 推送：正式版，占 latest 通道。
             VER="${GITHUB_REF#refs/tags/}"
             VER="${VER#v}"
+            DIST_TAG="latest"
           else
-            # 普通推送: 基于最新 tag 自动 bump prerelease
+            # 普通推送：快照版，占 next 通道。
+            # 绝不能再用 latest：那是用户 `npx pkg` 默认拿到的版本，
+            # 每次推送都把它指到预发布版，等于让所有人装快照。
+            DIST_TAG="next"
             BASE_TAG=$(git describe --tags --abbrev=0 2>/dev/null | sed 's/^v//')
             BASE_TAG="${BASE_TAG:-0.0.0}"
 
-            # ⚠️ `npm view` 失败时**不能**回落到 "$BASE_TAG"。回落会算出
-            # "${BASE_TAG}-1"，而那个版本（2.9.2-1）早在 2026-06 就发布过，
-            # 于是每次都撞 EPUBLISHCONFLICT，且报错与真实原因（registry 查询失败）
-            # 毫无关联。查不到就明确失败——这一步失败才是可诊断的。
-            if ! NPM_LATEST=$(npm view "$PKG" version 2>/dev/null); then
-              echo "::error::无法查询 npm 上 ${PKG} 的最新版本（registry 不可达或包名有误）。" >&2
-              echo "::error::为避免算出已发布过的 ${BASE_TAG}-1 并触发 EPUBLISHCONFLICT，此处中止。" >&2
-              exit 1
+            # HEAD 已有 tag（semver.yml 刚打过）→ tag 路径会发布同一提交，
+            # 本路径让位，避免两条路径争同一个版本。
+            EXACT_TAG=$(git describe --exact-match --tags HEAD 2>/dev/null || true)
+            if [[ -n "$EXACT_TAG" ]]; then
+              echo "HEAD 已有 tag ${EXACT_TAG}，由 tag 路径负责发布；本次跳过。"
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              echo "dist_tag=$DIST_TAG" >> "$GITHUB_OUTPUT"
+              echo "version=" >> "$GITHUB_OUTPUT"
+              exit 0
             fi
 
-            if [[ -z "$NPM_LATEST" ]]; then
-              echo "::error::npm view 返回空版本号，中止。" >&2
-              exit 1
+            # ⚠️ 必须读 next 通道，而不是 `npm view $PKG version`：后者读 latest，
+            # 而 latest 现在只放稳定版。读错通道会让 N 从 1 重新开始，
+            # 撞上已发布的 ${BASE_TAG}-1 → EPUBLISHCONFLICT。
+            NEXT_LATEST=$(npm view "$PKG@next" version 2>/dev/null || true)
+            N=1
+            if [[ "$NEXT_LATEST" == "${BASE_TAG}-"* ]]; then
+              SUFFIX="${NEXT_LATEST#${BASE_TAG}-}"
+              # 只接受纯数字后缀；异常格式回落到 1，而不是让算术展开报错
+              if [[ "$SUFFIX" =~ ^[0-9]+$ ]]; then N=$((SUFFIX + 1)); fi
             fi
-
-            if [[ "$NPM_LATEST" == "$BASE_TAG" ]]; then
-              VER="${BASE_TAG}-1"
-            elif [[ "$NPM_LATEST" == ${BASE_TAG}-* ]]; then
-              N=$(echo "$NPM_LATEST" | sed "s/${BASE_TAG}-//")
-              VER="${BASE_TAG}-$((N + 1))"
-            else
-              echo "::error::npm 上最新版本 ${NPM_LATEST} 与最新 git tag ${BASE_TAG} 不在同一 base，" >&2
-              echo "::error::自动 bump 无从判断，请人工发 tag（v${BASE_TAG}）后再发布。" >&2
-              exit 1
-            fi
+            VER="${BASE_TAG}-${N}"
+            # BASE_TAG 前进（新稳定版）而 next 还停在旧 base 时，上面会从 1 重来；
+            # 再逐号跳过已存在的版本，保证不冲突。
+            while npm view "$PKG@$VER" version >/dev/null 2>&1; do
+              N=$((N + 1))
+              VER="${BASE_TAG}-${N}"
+            done
           fi
 
           # 算出来的版本是否已被占用——早失败并说人话，而不是让 npm 抛
@@ -95,19 +104,33 @@ jobs:
             exit 1
           fi
 
-          echo "版本: $VER"
+          echo "版本: $VER（dist-tag: $DIST_TAG）"
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          echo "dist_tag=$DIST_TAG" >> "$GITHUB_OUTPUT"
           npm version "$VER" --no-git-tag-version --allow-same-version
+
+      - name: 构建离线包
+        if: steps.ver.outputs.skip != 'true'
+        run: node scripts/build-bundle.js
+
+      - name: 验证
+        if: steps.ver.outputs.skip != 'true'
+        run: node scripts/verify-bundle.js
 
       # 不再注入 npm 认证令牌：Trusted Publishing 由 npm CLI 自动发现
       # Actions 的 OIDC 环境变量并换取短期凭证。显式带令牌反而会让 npm
       # 优先走令牌路径，而账号若强制 2FA 就又回到 EOTP。
       - name: npm publish（Trusted Publishing / OIDC）
+        if: steps.ver.outputs.skip != 'true'
+        env:
+          DIST_TAG: ${{ steps.ver.outputs.dist_tag }}
         run: |
           set -euo pipefail
           # 发布是**对外不可逆**的动作：一次失败只说明这次没成，但根因常被
           # 后续推送淹没。此处在失败时打醒目日志并回传 GitHub 注解，
           # 免得又出现"连续失败两周没人发现"。
-          if ! npm publish --access public --tag latest --provenance; then
+          if ! npm publish --access public --tag "$DIST_TAG" --provenance; then
             echo "::error::npm publish 失败。Trusted Publishing 下的常见根因：" >&2
             echo "::error::  1) npm 包未配置 Trusted Publisher，或仓库/工作流名/环境对不上；" >&2
             echo "::error::  2) workflow 缺少 permissions.id-token: write；" >&2

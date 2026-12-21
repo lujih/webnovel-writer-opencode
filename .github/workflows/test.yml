@@ -35,8 +35,8 @@ jobs:
           python -X utf8 -m pytest .opencode/scripts/data_modules/tests \
             -q -p no:cov -o "addopts="
 
-      # AGENTS.md 是 CLAUDE.md 的派生成物：OpenCode V2 只发现 AGENTS.md，
-      # 两者不同步则整套项目说明对模型不可见。--check 在漂移时返回 1。
+      # AGENTS.md 是 CLAUDE.md 的派生成物：OpenCode V2 优先用 AGENTS.md，
+      # 缺失时回退 CLAUDE.md；两者不同步则模型看到的是旧规则。--check 在漂移时返回 1。
       - name: Verify AGENTS.md mirror is in sync
         run: python -X utf8 .opencode/scripts/webnovel.py sync-agents-md --check
 

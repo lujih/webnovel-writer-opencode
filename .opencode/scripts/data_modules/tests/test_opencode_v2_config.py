@@ -93,9 +93,9 @@ class TestNativeV2Shape:
         "*.webnovel/index.db",
         "*.webnovel/vectors.db",
         "*.webnovel/memory_scratchpad.json",
-        "*.story-system/events/",
-        "*.story-system/commits/",
-        "*.story-system/master_setting.json",
+        "*.story-system/events/*",
+        "*.story-system/commits/*",
+        "*.story-system/MASTER_SETTING.json",
     )
 
     def test_permissions_present(self, config):

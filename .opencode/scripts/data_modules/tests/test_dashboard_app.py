@@ -429,3 +429,17 @@ def test_dashboard_env_status_endpoints_report_local_rag_state(monkeypatch, tmp_
     assert "embed_api_key" in check_names
     assert "rerank_api_key" in check_names
     assert "vector_db" in check_names
+
+
+def test_wildcard_host_helper():
+    """--host 0.0.0.0 时应能被识别并提示（无鉴权面板会暴露到局域网）。"""
+    plugin_root = Path(__file__).resolve().parents[3]
+    if str(plugin_root) not in sys.path:
+        sys.path.insert(0, str(plugin_root))
+    from dashboard.app import is_wildcard_host
+
+    assert is_wildcard_host("0.0.0.0")
+    assert is_wildcard_host("::")
+    assert is_wildcard_host("")
+    assert not is_wildcard_host("127.0.0.1")
+    assert not is_wildcard_host("192.168.1.5")

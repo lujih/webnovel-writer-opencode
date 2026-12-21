@@ -104,7 +104,7 @@ def _build_local_origins(
     }
 
     host = (host or "").strip().lower()
-    if host in ("0.0.0.0", "::", "[::]", ""):
+    if is_wildcard_host(host):
         # 通配绑定：本机任意网卡都可访问，交给 allow_any_ip 判断
         return origins, True
     if host in ("127.0.0.1", "localhost", "::1", "0:0:0:0:0:0:0:1"):
@@ -113,6 +113,11 @@ def _build_local_origins(
     # 具体地址（如 192.168.1.5）：精确加入，不放宽
     origins = origins | {f"http://{host}:{port}", f"https://{host}:{port}"}
     return origins, False
+
+
+def is_wildcard_host(host: str | None) -> bool:
+    """监听地址是否为“所有网卡”的通配形式。"""
+    return (host or "").strip().lower() in ("0.0.0.0", "::", "[::]", "")
 
 
 def _origin_allowed(
@@ -1843,11 +1848,13 @@ def create_app(
             raise HTTPException(404, "文件不存在")
 
         # 备份原文件
+        backup_ok = True
         try:
             backup = resolved.with_suffix(resolved.suffix + ".bak")
             backup.write_text(resolved.read_text(encoding="utf-8"), encoding="utf-8")
         except Exception:
-            pass  # 备份失败不阻断写入
+            # 备份失败不阻断写入，但必须让调用方看见：没有 .bak 就没有回滚点。
+            backup_ok = False
 
         # 写入新内容（原子写：tmp → os.replace，崩溃中写不会留下半截文件）
         tmp = resolved.with_suffix(resolved.suffix + ".tmp")
@@ -1862,7 +1869,10 @@ def create_app(
         except Exception:
             pass
 
-        return {"ok": True, "path": path, "size": len(content)}
+        payload = {"ok": True, "path": path, "size": len(content), "backup": backup_ok}
+        if not backup_ok:
+            payload["warning"] = "原文件备份失败，本次写入无法回滚"
+        return payload
 
     # ===========================================================
     # SSE：实时变更推送

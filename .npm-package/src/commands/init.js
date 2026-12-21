@@ -4,7 +4,7 @@
  * npx @cszx/webnovel-writer-opencode init [--offline] [--mirror URL] [--sha256 HEX] [--no-pip] [--quiet]
  */
 
-import { existsSync, mkdirSync, unlinkSync, createWriteStream, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, unlinkSync, createWriteStream, readFileSync, rmSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { get as httpsGet } from 'node:https';
@@ -26,6 +26,12 @@ import {
   sha256File,
   looksLikeSha256,
 } from '../core/integrity.js';
+import {
+  createStagingDir,
+  validateStaged,
+  replaceOpencodeAtomically,
+  writeStagedVersion,
+} from '../core/install.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __pkgRoot = dirname(dirname(dirname(__filename))); // .npm-package/
@@ -197,23 +203,24 @@ async function deployOpencode(cwd, options) {
   if (existsSync(dest)) {
     const overwrite = await confirm('.opencode/ 已存在，是否覆盖？', false);
     if (!overwrite) { info('保留现有 .opencode/'); return 'skipped'; }
-    rmSync(dest, { recursive: true, force: true });
   }
 
-  // 1) 离线包（tar 内已含 .opencode/ 目录，解压到 cwd 即得 cwd/.opencode/）
+  // 1) 离线包（tar 内已含 .opencode/ 目录，剥掉前缀解到 staging）
   const offlinePath = join(__pkgRoot, 'offline', 'opencode-bundle.tar.gz');
   if (!options.mirror && existsSync(offlinePath)) {
-    // 完整性校验已由 preflightOfflinePayload() 在删除旧目录**之前**完成，
-    // 这里只负责解压。别再往这段加校验——它会回到「先删后验」的老路上。
-
     const s = createSpinner('从离线包解压 .opencode/');
     s.start();
+    const staging = createStagingDir(cwd, '.opencode-init-');
     try {
-      const count = await extractTarGz(offlinePath, cwd);
+      const count = await extractTarGz(offlinePath, staging, '.opencode');
+      validateStaged(staging, count);
+      writeStagedVersion(staging, 'offline', __pkgRoot);
+      replaceOpencodeAtomically(cwd, staging);
       s.stop(`已解压 ${count} 个文件`);
       return 'offline';
     } catch (e) {
       s.fail(`离线包解压失败: ${e.message}`);
+      rmSync(staging, { recursive: true, force: true });
       info('切换为网络下载...');
     }
   }
@@ -256,21 +263,22 @@ async function deployOpencode(cwd, options) {
 
   const es = createSpinner('解压 .opencode/');
   es.start();
+  const staging = createStagingDir(cwd, '.opencode-init-');
   try {
-    const netCount = await extractTarGz(tmp, dest, PREFIX);
-    if (netCount === 0) {
-      es.fail('未提取到文件，可能 PREFIX 不匹配');
-      error('请尝试离线安装：npx @cszx/webnovel-writer-opencode init --offline');
-    }
+    const netCount = await extractTarGz(tmp, staging, PREFIX);
+    if (netCount === 0) throw new Error('未提取到文件，可能 PREFIX 不匹配');
+    validateStaged(staging, netCount);
+    writeStagedVersion(staging, 'network', __pkgRoot);
+    replaceOpencodeAtomically(cwd, staging);
     es.stop(`解压完成 (${netCount} 个文件)`);
-
-    // 注意：只解压 `.opencode/`。仓库根的 AGENTS.md / CLAUDE.md 是工具自身的
-    // 工程规范，**不随安装分发**（写书项目的说明由作者自己写）。
-    try { unlinkSync(tmp); } catch {}
   } catch (e) {
     es.fail(`解压失败: ${e.message}`);
+    rmSync(staging, { recursive: true, force: true });
     try { unlinkSync(tmp); } catch {}
     error('请手动下载并解压，或尝试离线安装：--offline');
+  } finally {
+    // 成功或失败都不留下载残留
+    try { unlinkSync(tmp); } catch {}
   }
 
   return 'downloaded';
@@ -317,32 +325,6 @@ async function installPythonDeps(cwd, options) {
 
 // ── 步骤 5: 完成 ─────────────────────────────────────────
 
-function getInstallerVersion() {
-  try {
-    const mf = join(__pkgRoot, 'package.json');
-    if (existsSync(mf)) {
-      const { version } = JSON.parse(readFileSync(mf, 'utf-8'));
-      if (version) return version;
-    }
-  } catch {}
-  return '0.0.0';
-}
-
-function writeVersion(cwd, source) {
-  const info = {
-    installer: getInstallerVersion(),
-    source,
-    timestamp: new Date().toISOString(),
-  };
-// 注意：这里曾经尝试读 .opencode/manifest.json 把版本号写进 version.json，
-// 但清单实际在仓库根、且不在发布包里——那个分支永远空跑，
-// opencode_version/opencode_tag 永远是空字符串。已删除，
-// 避免以后有人以为这两个字段有值。
-  try {
-    writeFileSync(join(cwd, '.opencode', 'version.json'), JSON.stringify(info, null, 2), 'utf-8');
-  } catch {}
-}
-
 function showComplete(cwd) {
   success('安装完成！', [
     `目录：${cwd}`,
@@ -366,7 +348,6 @@ export async function init(options = {}) {
     step(1, 2, '部署 .opencode/ 写作工具链');                    // 2-3
     const r = await deployOpencode(cwd, options);
     stepOk(1, 2, r === 'offline' ? '已部署（离线包）' : r === 'downloaded' ? '已部署（网络下载）' : '已跳过');
-    if (r !== 'skipped') writeVersion(cwd, r);
 
     step(2, 2, '安装 Python 依赖');                              // 4
     const pr = await installPythonDeps(cwd, options);

@@ -72,8 +72,12 @@ PROTECTED_SUFFIXES = (
     ".webnovel/index.db",
     ".webnovel/vectors.db",
     ".webnovel/memory_scratchpad.json",
-    ".story-system/events/",
-    ".story-system/master_setting.json",
+    # 目录型保护必须带尾部 `*`：V2 的规则匹配**整条规范化路径**，
+    # `events/` 只等于目录自身，不等于 `events/0001.event.json`。
+    ".story-system/events/*",
+    ".story-system/commits/*",
+    # 真实文件名是大写；Windows 不区分大小写，POSIX 区分。
+    ".story-system/MASTER_SETTING.json",
 )
 
 

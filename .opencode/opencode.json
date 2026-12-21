@@ -27,9 +27,9 @@
     { "action": "edit", "resource": "*.webnovel/index.db", "effect": "deny" },
     { "action": "edit", "resource": "*.webnovel/vectors.db", "effect": "deny" },
     { "action": "edit", "resource": "*.webnovel/memory_scratchpad.json", "effect": "deny" },
-    { "action": "edit", "resource": "*.story-system/events/", "effect": "deny" },
-    { "action": "edit", "resource": "*.story-system/commits/", "effect": "deny" },
-    { "action": "edit", "resource": "*.story-system/master_setting.json", "effect": "deny" },
+    { "action": "edit", "resource": "*.story-system/events/*", "effect": "deny" },
+    { "action": "edit", "resource": "*.story-system/commits/*", "effect": "deny" },
+    { "action": "edit", "resource": "*.story-system/MASTER_SETTING.json", "effect": "deny" },
 
     // V2 默认**允许**访问项目之外（V1 是 ask）。书项目通常在工具仓库之外
     // （E:\workspace\webnovel2 等），这里恢复 ask：能访问，但要经一次确认。

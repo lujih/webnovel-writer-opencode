@@ -91,6 +91,9 @@ npx @cszx/webnovel-writer-opencode update   # 更新
 npx @cszx/webnovel-writer-opencode uninstall # 卸载
 ```
 
+> 📦 **npm 通道**：不带版本时取 `latest`（tag 发布的稳定版）；想试 master 的最新快照用
+> `npx @cszx/webnovel-writer-opencode@next init`。`next` 是预发布通道，可能含未发布的改动。
+
 ### 3.2 配置 API Key
 
 编辑 `.env` 文件：
@@ -125,6 +128,10 @@ RERANK_API_KEY=your_api_key
 | `/webnovel-publish` | 发布番茄小说 | 平台上线 |
 | `/webnovel-dashboard` | 可视化看板 + 文风约束编辑 | 全局监控 + 文风管理 |
 | `/webnovel-query` | 查询设定 | 快速检索 |
+| `/webnovel-doctor` | 项目健康诊断 | 排查数据/配置问题 |
+| `/webnovel-learn` | 提取本次会话的写作经验 | 沉淀文风记忆 |
+| `/webnovel-fanqie-write` | 番茄平台写作约束 | 写番茄风章节时叠加 |
+| `/webnovel-qimao-write` | 七猫平台写作约束 | 写七猫风章节时叠加 |
 
 ### 3.4 OpenCode v2 诊断命令
 
@@ -137,6 +144,8 @@ RERANK_API_KEY=your_api_key
 | `/wn-ssot-verify` | SSOT 一致性校验 | state.json 与事件日志是否漂移 |
 | `/wn-where` | 查看当前绑定的书 | 防止写错项目（静默数据损坏） |
 | `/wn-chapter-status N` | 第 N 章阶段状态 | PLANNING→…→COMMITTED |
+| `/wn-changes` | 最近变更审计 | 高危字段 + 违背 canon lock |
+| `/wn-run-log` | 投影运行记录 | 哪个 writer 失败、涉及哪章 |
 
 这些命令会把命令行的真实输出**在提问提交前**注入，无需你手动粘贴。它们只做只读诊断；`ssot verify` 发现漂移时不会自动重建——重建会按事件日志重写全部投影，需你确认后才执行。
 
@@ -215,7 +224,7 @@ webnovel-writer/                  # 仓库根目录（OpenCode 工作区）
 │   └── scripts/                  # Python 核心脚本
 │       ├── webnovel.py           # CLI 统一入口（44 个子命令）
 │       ├── data_modules/         # 核心数据模块（82 个）
-│       └── tests/                # 测试（198 个测试文件，2999 用例）
+│       └── tests/                # 测试（199 个测试文件，3053 用例）
 │
 └── docs/                         # 文档
     ├── architecture/             # 系统架构

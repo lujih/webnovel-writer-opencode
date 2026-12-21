@@ -119,7 +119,9 @@ class TestDocumentedCountsAreReal:
         claimed_test = int(re.search(r"tests/\s+# 测试（(\d+) 个测试文件",
                                      readme).group(1))
         actual_mod = len(list(DATA_MODULES.glob("*.py")))
-        actual_test = len(list(TESTS.glob("*.py")))
+        # 只数 test_*.py：tests/ 下还有 __init__.py / mock_demo.py 与共享辅助模块，
+        # 把它们算成“测试文件”会让 README 的数字虚高两个以上。
+        actual_test = len(list(TESTS.glob("test_*.py")))
         assert claimed_mod == actual_mod, \
             f"README 说 {claimed_mod} 个模块，实际 {actual_mod}"
         assert claimed_test == actual_test, \

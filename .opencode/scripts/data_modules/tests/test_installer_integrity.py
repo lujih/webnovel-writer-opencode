@@ -336,5 +336,76 @@ class TestIssue36UpdateAtomicAndCrashFree:
 
     def test_update_does_not_delete_dest_before_staging(self):
         src = _text(UPDATE_JS)
-        assert "rmSync(dest" not in src, "update 仍在替换前直接删除旧 .opencode/"
+        assert not re.search(r"^\s*rmSync\(dest", src, re.M), (
+            "update 仍在替换前直接删除旧 .opencode/")
+        assert "replaceOpencodeAtomically" in src
+
+
+@needs_node
+class TestInitAtomicInstall:
+    """init 覆盖安装也必须 staging + 原子替换（与 issue #36 的 update 同一条底线）。
+
+    旧实现：确认覆盖 → `rmSync(.opencode/)` → 下载/解压。任何失败都会让用户
+    既没有旧工具链、也没有新工具链。
+    """
+
+    @staticmethod
+    def _ensure_bundle():
+        if not BUNDLE.is_file() or not SIDECAR.is_file():
+            _run([NODE, "scripts/build-bundle.js"], cwd=NPM_DIR)
+
+    @staticmethod
+    def _run_init(bin_path, workspace):
+        # --quiet 跳过欢迎页；覆盖确认读一行 Y；--offline/--no-pip 避免联网与 pip
+        return _run_node_with_stdin(
+            [NODE, str(bin_path), "init", "--offline", "--no-pip", "--quiet"],
+            workspace, "Y\n",
+        )
+
+    def test_init_succeeds_and_replaces(self, tmp_path):
+        self._ensure_bundle()
+        workspace = tmp_path / "workspace"
+        (workspace / ".opencode").mkdir(parents=True)
+        (workspace / ".opencode" / "old-sentinel.txt").write_text("old", encoding="utf-8")
+
+        r = self._run_init(BIN_JS, workspace)
+
+        assert r.returncode == 0, f"stdout:\n{r.stdout}\nstderr:\n{r.stderr}"
+        assert not (workspace / ".opencode" / "old-sentinel.txt").exists()
+        assert (workspace / ".opencode" / "scripts" / "webnovel.py").is_file()
+        version = json.loads(
+            (workspace / ".opencode" / "version.json").read_text(encoding="utf-8"))
+        assert version["source"] == "offline"
+        assert not list(workspace.glob(".opencode-init-*")), "残留了 staging 目录"
+
+    def test_failed_init_preserves_existing_install(self, tmp_path):
+        self._ensure_bundle()
+        pkg = tmp_path / "pkg"
+        shutil.copytree(NPM_DIR, pkg)
+        bundle = pkg / "offline" / "opencode-bundle.tar.gz"
+        broken = b"not a valid gzip payload"
+        bundle.write_bytes(broken)
+        Path(str(bundle) + ".sha256").write_text(
+            f"{hashlib.sha256(broken).hexdigest()}  opencode-bundle.tar.gz\n",
+            encoding="utf-8",
+        )
+        workspace = tmp_path / "workspace"
+        (workspace / ".opencode").mkdir(parents=True)
+        sentinel = workspace / ".opencode" / "keep-me.txt"
+        sentinel.write_text("keep", encoding="utf-8")
+
+        r = self._run_init(pkg / "bin" / "webnovel-writer.js", workspace)
+
+        assert r.returncode != 0, f"损坏的离线包不应成功: {r.stdout}"
+        assert sentinel.read_text(encoding="utf-8") == "keep", (
+            "安装失败后旧 .opencode/ 被清空或改动"
+        )
+        assert not (workspace / ".opencode" / "scripts" / "webnovel.py").exists()
+        assert not list(workspace.glob(".opencode-init-*")), "失败后残留 staging 目录"
+
+    def test_init_does_not_delete_dest_before_staging(self):
+        src = _text(INIT_JS)
+        # 只匹配真正的语句行：注释里引用历史写法 `rmSync(dest)` 不算
+        assert not re.search(r"^\s*rmSync\(dest", src, re.M), (
+            "init 仍在替换前直接删除旧 .opencode/")
         assert "replaceOpencodeAtomically" in src

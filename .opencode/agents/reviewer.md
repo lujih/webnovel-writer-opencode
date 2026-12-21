@@ -41,15 +41,15 @@ permissions:
     resource: "*.webnovel/memory_scratchpad.json"
     effect: deny
   - action: edit
-    resource: "*.story-system/events/"
+    resource: "*.story-system/events/*"
     effect: deny
   - action: edit
-    resource: "*.story-system/master_setting.json"
+    resource: "*.story-system/MASTER_SETTING.json"
     effect: deny
   # commits/ 是提交产物的归档（含 review_flags 的 triage 结论）。
   # 漏了它 = agent 能直接改「已提交」的历史，与 write-guard.js 的清单也会漂移。
   - action: edit
-    resource: "*.story-system/commits/"
+    resource: "*.story-system/commits/*"
     effect: deny
 
 ---

@@ -151,7 +151,14 @@ def main():
 
     # 延迟导入，以便先处理路径
     import uvicorn
-    from .app import create_app
+    from .app import create_app, is_wildcard_host
+
+    if is_wildcard_host(args.host):
+        print(
+            "WARNING: Dashboard 正在监听所有网卡（--host），且没有鉴权。\n"
+            "         同一局域网内的任何主机都能读写你的小说项目；仅在可信网络使用。",
+            file=sys.stderr,
+        )
 
     # 必须把实际**地址**传进 create_app：CSRF/CORS 的允许源要跟着监听地址走。
     # 少传 port → 换端口后 Origin 端口对不上；少传 host → `--host 0.0.0.0`

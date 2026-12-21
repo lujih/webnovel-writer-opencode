@@ -361,7 +361,7 @@ def main():
         try:
             logger.log_tool_call(tool_name, False, error_code="MIGRATE_FAILED", error_message=str(exc))
         except Exception:
-            pass
+            pass  # noqa: silent - 迁移日志失败不应掩盖原始错误
         raise SystemExit(1)
 
     if stats.get("errors", 0) > 0:
@@ -369,14 +369,14 @@ def main():
         try:
             logger.log_tool_call(tool_name, False, error_code="MIGRATE_ERRORS", error_message="迁移出现错误")
         except Exception:
-            pass
+            pass  # noqa: silent - 迁移日志失败不应掩盖原始错误
         raise SystemExit(1)
 
     print_success({"project": str(config.project_root), **stats}, message="migrated")
     try:
         logger.log_tool_call(tool_name, True)
     except Exception:
-        pass
+        pass  # noqa: silent - 迁移日志失败不应掩盖原始错误
 
 
 if __name__ == "__main__":

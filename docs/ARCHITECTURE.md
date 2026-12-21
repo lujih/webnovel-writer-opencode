@@ -394,7 +394,7 @@ flowchart LR
 |---|---|
 | `data_modules/` 模块 | **82** 个 `.py` |
 | 最大模块 | `state_manager.py` 1619 行、`rag_adapter.py` 1612 行、`index_manager.py` 1502 行、`ssot_enforcer.py` 1276 行、`webnovel.py` 1109 行（`context_manager.py` 848 行，已拆出 `context_sources.py` 486 行） |
-| 后端用例 | **2999**（198 个测试文件，4 skipped） |
+| 后端用例 | **3053**（199 个测试文件 + 3 个辅助模块，4 skipped） |
 | 前端 | 12 个页面 / 9 个测试文件（155 用例为 v4.2.0 时点读数，未重新计数） |
 | CLI | 44 顶层命令 / 70 `add_parser` |
 | 宿主资产 | 16 skills / 6 agents / 7 commands / 1 plugin |

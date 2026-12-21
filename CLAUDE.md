@@ -128,11 +128,11 @@ Code is organized as a pipeline — each layer feeds the next:
 
 **Runtime Artifacts** (v2.8) — `context_manager.build_context()` persists `.webnovel/runtime/chapter-NNN.context.json` (full context pack) and `.trace.json` (section inclusion/exclusion decisions) for post-hoc debugging.
 
-**Dashboard** — FastAPI backend (GET 查询 + 文风约束编辑 PUT/POST/DELETE + 批量操作) + React 19 frontend with ECharts visualization. Backend: `.opencode/dashboard/app.py`. Frontend: `.opencode/dashboard/frontend/`. **12 个页面**：总览、上下文健康、角色图鉴（含时间线）、审查分析、**变更审计**（按章查看 `state_deltas` 全量 + 风险分级 + lock 违背）、节奏雷达、伏笔追踪、追读债、运维诊断、文档浏览、文风约束（6 Tab）、系统状态（含批量操作）。`/api/changes/list?chapter=N` 给单章全量，`/api/changes/audit?limit=N` 给最近 N 章的关键项摘要，`/api/changes/diff?from=A&to=B` 给两章差异（changed/added/removed 三态）——三者互补：list 回答「这章改了什么」，audit 回答「哪几章值得我停下来看」，diff 的 `removed` 专门抓「字段静默消失」（通常意味着投影漏了一条，而非作者真的删了它）。**前端有独立测试与 CI**：`test.yml` 的 frontend job 跑 `npm ci` → lint → vitest（unit + component 两个 project）→ build，最后校验 `git diff --quiet -- dist`（**dist 是提交进 git 的，改前端源码必须一并提交构建产物**）。注意本机 `node_modules` 可能只装了 dependencies（`npm run test` 报 `'vitest' is not recognized`）——那是本地验证链断了，不是测试坏了，`npm install` 补齐即可。支持亮色/暗色主题切换。文风约束编辑器（`/style`）支持 6 层约束的可视化编辑：自定义提示词、全局文风、禁止模式、写作技法、章级合同、审查维度。批量操作使用 `asyncio.create_subprocess_exec` 避免阻塞。关键 Section 列表可通过 `.webnovel/dashboard_config.json` 自定义。All SQL queries use parameterized `?` placeholders. CORS restricted to localhost. 项目根目录解析优先级（`project_locator.resolve_project_root` / `webnovel.py::_resolve_root`）：**显式 `--project-root` > `WEBNOVEL_PROJECT_ROOT` > CWD 自身及父目录向上搜索 > CWD 下恰好一本书 > 工作区指针文件 > 用户级注册表**；入口层再兜底「脚本 checkout 所在工作区」。**CWD 必须排在指针与注册表之前**——人站在书 A 的目录里、指针却指向书 B 时，写路径命令会真的改写 B 的 state.json（静默数据损坏）。子目录只在**恰好一本**时才被采纳，多本一律不猜（按字典序挑一本同样是写错书）。搜索不越过 git 根。
+**Dashboard** — FastAPI backend (GET 查询 + 文风约束编辑 PUT/POST/DELETE + 批量操作) + React 19 frontend with ECharts visualization. Backend: `.opencode/dashboard/app.py`. Frontend: `.opencode/dashboard/frontend/`. **12 个页面**：总览、上下文健康、角色图鉴（含时间线）、审查分析、**变更审计**（按章查看 `state_deltas` 全量 + 风险分级 + lock 违背）、节奏雷达、伏笔追踪、追读债、运维诊断、文档浏览、文风约束（6 Tab）、系统状态（含批量操作）。`/api/changes/list?chapter=N` 给单章全量，`/api/changes/audit?limit=N` 给最近 N 章的关键项摘要，`/api/changes/diff?from=A&to=B` 给两章差异（changed/added/removed 三态）——三者互补：list 回答「这章改了什么」，audit 回答「哪几章值得我停下来看」，diff 的 `removed` 专门抓「字段静默消失」（通常意味着投影漏了一条，而非作者真的删了它）。**前端有独立测试与 CI**：`test.yml` 的 frontend job 跑 `npm ci` → lint → vitest（unit + component 两个 project）→ build，最后检查 dist 是否陈旧（`git diff --quiet -- dist`，**只警告不失败**；dist 是提交进 git 的，改前端源码应一并提交构建产物）。注意本机 `node_modules` 可能只装了 dependencies（`npm run test` 报 `'vitest' is not recognized`）——那是本地验证链断了，不是测试坏了，`npm install` 补齐即可。支持亮色/暗色主题切换。文风约束编辑器（`/style`）支持 6 层约束的可视化编辑：自定义提示词、全局文风、禁止模式、写作技法、章级合同、审查维度。批量操作使用 `asyncio.create_subprocess_exec` 避免阻塞。关键 Section 列表可通过 `.webnovel/dashboard_config.json` 自定义。All SQL queries use parameterized `?` placeholders. CORS restricted to localhost. 项目根目录解析优先级（`project_locator.resolve_project_root` / `webnovel.py::_resolve_root`）：**显式 `--project-root` > `WEBNOVEL_PROJECT_ROOT` > CWD 自身及父目录向上搜索 > CWD 下恰好一本书 > 工作区指针文件 > 用户级注册表**；入口层再兜底「脚本 checkout 所在工作区」。**CWD 必须排在指针与注册表之前**——人站在书 A 的目录里、指针却指向书 B 时，写路径命令会真的改写 B 的 state.json（静默数据损坏）。子目录只在**恰好一本**时才被采纳，多本一律不猜（按字典序挑一本同样是写错书）。搜索不越过 git 根。
 
 ### OpenCode Integration
 
-16 skills and 6 agents defined in `.opencode/skills/` and `.opencode/agents/`。**本项目自本次改动起以 OpenCode 2 为唯一目标**（V1 兼容已放弃，理由见下方配置章节）。规范依据：[/docs/migrate-v1/](https://opencode.ai/docs/migrate-v1/) 、[/docs/agents/](https://opencode.ai/docs/agents/) 、[/docs/skills/](https://opencode.ai/docs/skills/) 、[/docs/commands/](https://opencode.ai/docs/commands/) 、[/docs/permissions/](https://opencode.ai/docs/permissions/) 、[/docs/build/plugins/migrate-v1](https://opencode.ai/docs/build/plugins/migrate-v1) 。
+16 skills and 6 agents defined in `.opencode/skills/` and `.opencode/agents/`。**本项目自本次改动起以 OpenCode 2 为唯一目标**（V1 兼容已放弃，理由见下方配置章节）。规范依据：[/docs/migrate-v1/](https://opencode.ai/docs/migrate-v1/) 、[/v2/docs/agents](https://opencode.ai/v2/docs/agents) 、[/v2/docs/skills](https://opencode.ai/v2/docs/skills) 、[/v2/docs/commands](https://opencode.ai/v2/docs/commands) 、[/v2/docs/permissions](https://opencode.ai/v2/docs/permissions) 、[/docs/build/plugins/migrate-v1](https://opencode.ai/docs/build/plugins/migrate-v1) 。
 **① 插件 API 全换**：V1 插件实现在 V2 里根本不会被加载（不报错、静默不加载，守卫无声失效）。`write-guard.js` 用官方「one package, both generations」写法：同一个 default export 上并存 `setup(ctx)`（V2）与 `server()`（V1 ≥1.18.29）。V2 侧注册 `ctx.tool.hook('execute.before', event => guard(event.tool, event.input))`——回调收**一个可变 event**；V1 侧仍是 `'tool.execute.before'(input, output)`，两代入参形状不同，判定抽成共享 `guard(tool, args)`，`test_write_guard_plugin.py` 逐例比对两代结论必须一致。有意不 `import { Plugin } from '@opencode/plugin'`：`Plugin.define` 只是定义辅助，手写的 `{ id, setup, server }` 与其返回值同形状，少一个依赖就少一个加载失败点（`test_opencode_v2_native.py` 钉住 id + setup + server 三要素）。
 **② `AGENTS.md` 与 `CLAUDE.md`**：V2 **保留** `CLAUDE.md` fallback（目录里没有 AGENTS.md 就用 CLAUDE.md；`~/.claude/CLAUDE.md` 顶替缺失的全局 AGENTS.md），且**按目录各自择一**——根目录有 AGENTS.md 不再遮蔽子目录的 CLAUDE.md。所以 `sync-agents-md` 的镜像不是"V2 只认 AGENTS.md"的补丁（旧说法已作废），理由变为三条更稳的：① 让 V2 在任何目录都命中 AGENTS.md（显式存在优先于 fallback）；② 与 Claude Code 共用同一份说明；③ 逐字节一致，避免两份规则漂移。`--check` 已纳入 CI。
 已确认无需改动：skills 目录式 + `name`/`description`（V2 明示不需重写）、`mode: subagent`（V2 仍接受 primary/subagent/all）、`.opencode/plugins/` 与 `.opencode/agents/`（已是 V2 推荐位置）。
@@ -168,7 +168,7 @@ Code is organized as a pipeline — each layer feeds the next:
 
 **OpenCode V2 实机验证（2026-10-10，opencode 2.0.26 全量实测）**：安装方式 `npm i -g --allow-scripts=@opencode/cli`（官方包，bin 同时提供 `opencode`/`opencode2`；⚠️ npm 上的 `opencode2` 包是**第三方分叉** `game-libgdx-unity/opencode2`，勿装；⚠️ 不带 `--allow-scripts` 时 postinstall 被 npm 门禁拦掉、选不了原生二进制）。回滚 V1：`npm uninstall -g @opencode/cli && npm install -g opencode-ai@1.18.34`。验证结论：
 - 配置：当时是 4 键、V2 加载 rc=0。**现已扩到 7 键**（新增 `$schema` 与顶层 `permissions`），改变了「V1 也能加载」这个前提——本项目随之转为 V2-only，`test_opencode_v2_config.py` 的旧断言（4 键白名单、断言不含 `$schema`/`permissions`）已全部反转为 V2 原生断言。这次没有重跑真机 `opencode debug config`（本机无 opencode 二进制），配置形状按官方文档校对。
-- 6 个 agent 全被发现，**但 frontmatter 的 `permissions` 全部错位到 `request.body.permissions`**（顶层只剩出厂默认 5 条，SSOT deny 零生效）。根因是 frontmatter 里的 **`name:` 行**——隔离实验矩阵：无 name→规则正确追加到顶层（默认在前、文件规则在后、最后匹配者生效）；有 name→必然错位；而 name 的值本身还被忽略（id/展示名取文件名）。已从 6 个 agent 删除 name（V1 侧 id 本就取文件名，两代行为不变）；`test_agent_v2_permissions.py::TestNoFrontmatterName` 钉死，`test_prompt_integrity.py::test_agent_frontmatter_complete` 的"name 必须有"**反转为"禁止有"**。修复后 `opencode debug agents` 确认：4 个带 edit 的 agent = 18 条（5 默认+13 文件规则）、2 个只读 agent = 11 条（5+6），deny-all 与 6 条 SSOT deny 均在顶层生效字段。
+- 6 个 agent 全被发现，**但 frontmatter 的 `permissions` 全部错位到 `request.body.permissions`**（顶层只剩出厂默认 5 条，SSOT deny 零生效）。根因是 frontmatter 里的 **`name:` 行**——隔离实验矩阵：无 name→规则正确追加到顶层（默认在前、文件规则在后、最后匹配者生效）；有 name→必然错位；而按 V2 官方文档，字符串 name 会覆盖路径派生的 agent ID（本项目不用它，是因为该版本实测有错位 bug，不是因为它无效）。已从 6 个 agent 删除 name（文件名即 ID）；`test_agent_v2_permissions.py::TestNoFrontmatterName` 钉死，`test_prompt_integrity.py::test_agent_frontmatter_complete` 的"name 必须有"**反转为"禁止有"**。修复后 `opencode debug agents` 确认：4 个带 edit 的 agent = 18 条（5 默认+13 文件规则）、2 个只读 agent = 11 条（5+6），deny-all 与 6 条 SSOT deny 均在顶层生效字段。
 - **AGENTS.md 发现语义（npm 布局的成立依据）**：工作区根的 AGENTS.md 在三种 CWD 下均加载——工作区根本身、书子目录（书是独立 git 仓库）、书子目录（非 git），模型均可复述 marker。文档说 "outside home 时走到 project root 为止"，实测该 project root = **配置根**（含 `.opencode`/`package.json` 的目录），**书目录自身的 git 根不截断**向上发现。
 - 16 个 skills 模型逐个可见；**write-guard 端到端拦截**：V2 主 agent 默认 allow-all 下，模型 Edit `.webnovel/state.json` 被 hook 拒绝（中文提示原样返回、文件未变）——兜底层独立成立。
 - commands：V2 文档确认 `.opencode/commands/` 发现规则同 V1，frontmatter **只需 `description`、没有 name 字段**（id=文件名）——`wn-*` 形态本就符合；plugin-scanner 要求 name 是它自设约定，不是 OpenCode 规范。
@@ -229,7 +229,12 @@ Co-Authored-By: AI Assistant <noreply@anthropic.com>
 | `semver.yml` | push master（改了非 manifest.json 的文件） | 按 Conventional Commits 推算下一个版本 → **打 annotated tag 并推送** |
 | `manifest.yml` → `update-manifest` | push master（`.opencode/**`） | 用 `git describe` 的 tag + UTC 时间戳生成 `manifest.json`（`version` 形如 `v3.1.0-20261101.0930`），提交回 master |
 | `manifest.yml` → `release` | push tag | 建 GitHub Release |
-| `npm-publish.yml` | push master（`.opencode/**` / `.npm-package/**`）或 push tag | tag 路径发正式版（`npm version $TAG` + `publish`）；非 tag 路径发 `${BASE:-0.0.0}-N` prerelease |
+| `npm-publish.yml` | push master（`.opencode/**` / `.npm-package/**`）或 push tag | tag 路径发正式版（`npm version $TAG` + `publish --tag latest`）；非 tag 路径发 `${BASE:-0.0.0}-N` 快照到 **`next`** 通道（不污染 `latest`）。HEAD 已有 tag 时非 tag 路径自动让位，两条路径由固定 `concurrency` 串行 |
+
+**dist-tag 约定**：`latest` 只放 tag 发布的稳定版（用户不带版本安装时拿到的就是它）；
+`next` 放每次 master 推送的快照。非 tag 路径的版本递增**必须读 `next` 通道**
+（`npm view <pkg>@next version`）——读 `latest` 会让序号从 1 重来，撞上已发布的
+`${BASE_TAG}-1` 并触发 `EPUBLISHCONFLICT`。
 
 **bump 规则**（实现在 `data_modules/semver_bump.py`，纯函数 + 49 例单测；
 逻辑不埋在 YAML 里，因为 YAML 无法单测、写错只有推送后才知道）：
@@ -258,15 +263,15 @@ MAJOR 是人手动定的。以后这类改动请写成 `feat!:` 或正文加 `BR
 的 PAT）才会建 tag**；没配就**整步跳过**并在 step summary 里写明「推算出的是哪个
 版本、为什么没建」。
 
-为什么不「先建 tag、发不了版再说」：悬空 tag 会让**下一次推送的发布直接失败**
-——`npm-publish.yml` 的非 tag 路径要求「npm 最新版与 git tag 同 base」，不同
-base 时它 `exit 1`。实测 v3.1.1 就产生过这种悬空 tag（tag 有、npm 停在 3.1.0），
-必须手工删掉才对回来。宁可这次不动，也不制造不一致。
+为什么仍然不「先建 tag、发不了版再说」：悬空 tag 会让 tag / manifest / npm 三者
+不一致（tag 有、npm 没有、manifest 可能已经写了），只能手工删 tag 或补发版本。
+实测 v3.1.1 就产生过这种悬空 tag（tag 有、npm 停在 3.1.0），必须手工删掉才对回来。
+宁可这次不动，也不制造不一致。
 
 启用自动化只需一步：仓库 Settings → Secrets and variables → Actions →
 添加 `SEMVER_PUSH_TOKEN`（PAT，`contents:write`）。建 token 的逐步操作、
 验证方法与常见故障见 [`docs/operations/release-token.md`](docs/operations/release-token.md)。在此之前不影响其它任何流程
-（`manifest.yml` 仍按旧 tag 生成 manifest、`npm-publish` 仍发 `${BASE}-N` prerelease）。
+（`manifest.yml` 仍按旧 tag 生成 manifest、`npm-publish` 仍把 `${BASE}-N` 快照发到 `next` 通道）。
 
 **只推 tag、从不推 master**：master 由 `manifest.yml` 维护，两个 workflow 同时写
 同一分支会产生非快进冲突；`manifest.yml` 已加 `concurrency` 串行化自身的

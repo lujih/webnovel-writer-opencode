@@ -209,3 +209,43 @@ class TestEnvCredentialsAreIgnored:
         assert ".env" in text, ".gitignore 里缺少 .env 规则"
         assert "!.env.example" in text, (
             "缺少 !.env.example 放行规则，模板文件会被一起忽略")
+
+
+class TestNpmPublishChannels:
+    """预发布不得占用 latest；两条发布路径必须串行且能相互让位。
+
+    背景（2026-12-21 审查 P1）：`npm-publish.yml` 对 tag 与非 tag 两条路径
+    都用 `--tag latest`。非 tag 路径发的是 `${BASE_TAG}-N` 预发布版，于是
+    用户 `npx @cszx/webnovel-writer-opencode init`（不带版本）拿到的是快照，
+    而不是最近稳定版。另一个隐坑是版本递增必须读 `next` 通道：
+    `npm view <pkg> version` 读的是 `latest`，改成 next 后会从 -1 重新开始，
+    撞上已发布的 `${BASE_TAG}-1`。
+    """
+
+    PATH = REPO_ROOT / ".github" / "workflows" / "npm-publish.yml"
+
+    def _text(self) -> str:
+        return self.PATH.read_text(encoding="utf-8")
+
+    def test_publish_uses_channel_variable(self):
+        text = self._text()
+        assert '--tag "$DIST_TAG"' in text, "发布必须使用通道变量"
+        assert "--tag latest" not in text, "不得把 latest 写死（预发布也会占 latest）"
+
+    def test_tag_path_is_latest_and_branch_path_is_next(self):
+        text = self._text()
+        assert 'DIST_TAG="latest"' in text, "tag 路径应发稳定通道"
+        assert 'DIST_TAG="next"' in text, "非 tag 路径应发预发布通道"
+
+    def test_prerelease_base_reads_next_channel(self):
+        """版本递增必须读 next，而不是 latest（否则会撞已发布的 -1）。"""
+        assert 'npm view "$PKG@next" version' in self._text()
+
+    def test_branch_run_yields_when_head_is_tagged(self):
+        """同一次推送里 tag 路径与本路径竞争，HEAD 已有 tag 时本路径让位。"""
+        assert "git describe --exact-match --tags HEAD" in self._text()
+
+    def test_publish_runs_are_serialized(self):
+        text = self._text()
+        assert re.search(r"^concurrency:", text, re.M), "必须串行化发布任务"
+        assert "group: npm-publish" in text

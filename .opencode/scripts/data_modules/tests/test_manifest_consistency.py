@@ -207,3 +207,18 @@ class TestInstallerDoesNotReadAPathThatNeverExists:
             names = tf.getnames()
         assert '.opencode/manifest.json' not in names
         assert 'manifest.json' not in names
+
+
+class TestPackageVersionIsNotMistakenForCurrent:
+    """`.npm-package/package.json` 的 version 只是占位。
+
+    发布时 `npm-publish.yml` 会 `npm version "$VER"` 覆盖它；仓库里若写一个
+    具体旧版本（曾经的 2.9.2），本地构建出的 version.json 会谎报安装器版本。
+    """
+
+    def test_version_is_a_placeholder(self):
+        import json
+        pkg = json.loads((NPM_DIR / 'package.json').read_text(encoding='utf-8'))
+        assert pkg['version'] == '0.0.0-development', (
+            '包版本应是占位值，具体版本由发布 workflow 注入'
+        )

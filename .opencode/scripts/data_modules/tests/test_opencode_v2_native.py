@@ -239,3 +239,21 @@ class TestConfigHasNoV1Residue:
         data = json.loads(stripped)
         present = self.LEGACY_TOP_LEVEL & set(data)
         assert not present, f"opencode.json 含 V1 顶层键: {sorted(present)}（V2 用复数/新名）"
+
+
+class TestShippedPluginDependencies:
+    def test_package_json_declares_no_unused_plugin_deps(self):
+        """随包的 package.json 不得声明依赖。
+
+        OpenCode 启动时会为配置目录的 package.json 安装依赖（/v2/docs/plugins）。
+        此前这里钉着 `@opencode-ai/plugin@1.18.34` 与 `@kilocode/plugin`，但
+        write-guard 一个都没有 import；V2 的插件包名也是 `@opencode/plugin`。
+        留着等于每个用户都白装两个包。
+        """
+        pkg = json.loads((OPENCODE / "package.json").read_text(encoding="utf-8"))
+        assert pkg.get("dependencies", {}) == {}, (
+            "随包 package.json 不得声明未使用的依赖"
+        )
+        assert not (OPENCODE / "package-lock.json").exists(), (
+            "空依赖不应再带一份陈旧的 lock"
+        )

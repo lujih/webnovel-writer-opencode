@@ -393,6 +393,20 @@ def _guard_bash(command):
     return json.loads(r.stdout.strip().splitlines()[-1])
 
 
+def _guard_tool(tool, args):
+    """直接调 guard(tool, args)，返回是否放行。"""
+    script = textwrap.dedent(f"""
+    import {{ pathToFileURL }} from 'node:url'
+    const mod = await import(pathToFileURL({json.dumps(str(PLUGIN))}).href)
+    try {{ mod.guard({json.dumps(tool)}, {json.dumps(args)}); console.log('allowed') }}
+    catch {{ console.log('blocked') }}
+    """)
+    r = subprocess.run(["node", "--input-type=module", "-e", script],
+                       capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert r.returncode == 0, r.stderr
+    return r.stdout.strip().endswith("allowed")
+
+
 class TestIssue31ActualWriteTargets:
     """#31 复测：受保护路径只作为 heredoc 文本出现、写 API 指向别处时必须放行。
 
@@ -474,3 +488,93 @@ class TestIssue31ActualWriteTargets:
         assert "进程" in result["message"] and "前缀" in result["message"], (
             f"错误提示未说明禁用开关必须在宿主进程级设置: {result['message']}"
         )
+
+
+class TestProtectedPathSegments:
+    """按路径段匹配，而不是子串。
+
+    旧实现 `normalized.includes(suffix)` 会把备份和相似路径也拦下；误杀会让
+    用户直接关掉整层守卫，比漏拦更糟。同时确认真正的 SSOT 路径仍被拦。
+    """
+
+    @pytest.mark.parametrize("path", [
+        ".webnovel/state.json.bak",
+        "notes/state.json.md",
+        "my.webnovel/state.json.txt",
+        "正文/第1章.md",
+    ])
+    def test_lookalike_paths_are_allowed(self, path):
+        assert _guard_tool("write", {"path": path}), f"{path} 被误判为 SSOT 文件"
+
+    @pytest.mark.parametrize("path", [
+        ".webnovel/state.json",
+        "E:/book/.webnovel/state.json",
+        ".story-system/events/0001.event.json",
+        ".story-system/commits/1.json",
+        ".story-system/MASTER_SETTING.json",
+    ])
+    def test_real_ssot_paths_are_blocked(self, path):
+        assert not _guard_tool("write", {"path": path}), f"{path} 未被保护"
+
+
+class TestResidualBypasses:
+    """2026-12-21 审查实测：以下命令曾被放行。
+
+    根因是守卫按「写入目标字符串是否含受保护后缀」判定：
+    `cd` 之后目标变成相对文件名；`find -delete` / `xargs` / `git apply` 的
+    写入目标不在命令词里；解释器脚本文件的受保护路径只写在脚本内容里。
+    """
+
+    #: 修复前全部 ALLOWED
+    BLOCKED = [
+        "cd .webnovel && rm state.json",
+        "cd .webnovel; Set-Content state.json x",
+        'cd .story-system/events && echo "{}" > 0001.event.json',
+        "find .webnovel -name state.json -delete",
+        "xargs rm < .webnovel/list.txt",
+        (
+            "git apply <<EOF\n"
+            "--- a/.webnovel/state.json\n"
+            "+++ b/.webnovel/state.json\n"
+            "@@ -1 +1 @@\n"
+            "-x\n"
+            "+y\n"
+            "EOF"
+        ),
+    ]
+
+    #: 同类命令里的正常只读用法，不得误杀
+    ALLOWED = [
+        "cd .webnovel && cat state.json",
+        "find .webnovel -name state.json",
+        "xargs echo < .webnovel/list.txt",
+        "git status",
+    ]
+
+    @pytest.mark.parametrize("command", BLOCKED)
+    def test_bypass_is_blocked(self, command):
+        result = _guard_bash(command)
+        assert not result["allowed"], f"绕过了守卫: {command}"
+
+    @pytest.mark.parametrize("command", ALLOWED)
+    def test_normal_command_is_allowed(self, command):
+        result = _guard_bash(command)
+        assert result["allowed"], f"正常命令被误杀: {command}（{result['message']}）"
+
+    def test_script_file_writing_protected_is_blocked(self, tmp_path):
+        script = tmp_path / "writer.py"
+        script.write_text(
+            "from pathlib import Path\n"
+            "Path('.webnovel/state.json').write_text('{}')\n",
+            encoding="utf-8",
+        )
+        assert not _guard_bash(f'python "{script}"')["allowed"]
+
+    def test_readonly_script_file_is_allowed(self, tmp_path):
+        script = tmp_path / "reader.py"
+        script.write_text(
+            "from pathlib import Path\n"
+            "print(Path('.webnovel/state.json').read_text())\n",
+            encoding="utf-8",
+        )
+        assert _guard_bash(f'python "{script}"')["allowed"]
