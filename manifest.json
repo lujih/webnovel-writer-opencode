@@ -1,22 +1,17 @@
 {
-  "version": "v4.7.2",
+  "version": "v4.7.2-20261221.1458",
   "tag": "v4.7.2",
-  "updated": "2026-12-18T17:15:48Z",
+  "updated": "2026-12-21T14:58:15Z",
   "changelog": [
     {
-      "hash": "e5008be",
+      "hash": "688687f",
       "type": "fix",
-      "message": "fix: \u4fee\u590d reopened #31/#33\uff08write-guard \u6309\u5b9e\u9645\u5199\u76ee\u6807\u3001settler \u5173\u7cfb/\u72b6\u6001\u89e3\u6790\uff09"
+      "message": "fix: \u4fee\u590d issues #37 / #38\uff08\u6570\u503c\u53d8\u5316\u884c\u88ab\u4e22\u3001strand \u5224\u5b9a\u4fe1\u4efb\u4f20\u53c2\uff09"
     },
     {
-      "hash": "bd95178",
+      "hash": "978ea23",
       "type": "chore",
-      "message": "chore: release v4.7.1 [skip ci]"
-    },
-    {
-      "hash": "7e7173e",
-      "type": "chore",
-      "message": "chore: update manifest to v4.7.0-20261218.1511 [skip ci]"
+      "message": "chore: release v4.7.2 [skip ci]"
     }
   ],
   "files": {
@@ -917,8 +912,8 @@
       "size": 2360
     },
     ".opencode/scripts/data_modules/observer_settler.py": {
-      "sha256": "c9ec4bcafc9869756fb41da97d43d8ecf0809e90fce19b3b5cd1cb021956b2c2",
-      "size": 59514
+      "sha256": "f2b0ca1eecd5a713b36ada817e3c784efea1217680ced095b40a6518a8794da1",
+      "size": 61697
     },
     ".opencode/scripts/data_modules/orchestrate.py": {
       "sha256": "31affe870dfa1a024394659a46cf4b4c33585f802dbbe40d3418e98081bedcf1",
@@ -1029,8 +1024,8 @@
       "size": 28580
     },
     ".opencode/scripts/data_modules/structural_checker.py": {
-      "sha256": "239e7ad761ebc877b06181b3b4c72d2990be32e390892e99ad489b108356e505",
-      "size": 13813
+      "sha256": "6f6fec490f5a7c1f73b4ef79b5715d22ba1e724e8897f6181a4a4167b466a714",
+      "size": 18197
     },
     ".opencode/scripts/data_modules/style_sampler.py": {
       "sha256": "62d6b5fa19dc05cb6249c1bffe3f43abb365a277a9e07b77ed0fcb79858f6899",
@@ -1399,6 +1394,10 @@
     ".opencode/scripts/data_modules/tests/test_issues_32_33.py": {
       "sha256": "1f3ce3b30b8f179086bf08615062eef1348576a3d9c809387d59e6b6c3b53445",
       "size": 14210
+    },
+    ".opencode/scripts/data_modules/tests/test_issues_37_38.py": {
+      "sha256": "9838ed1c832c28cd49a9b762a4192b92a0032534c8c9a34243005abe8627d9f9",
+      "size": 6646
     },
     ".opencode/scripts/data_modules/tests/test_knowledge_query.py": {
       "sha256": "08375d0f5ba7d84145f0330abe654c26388d89d837b54a1a9a7063479f03c958",
@@ -2289,8 +2288,8 @@
       "size": 2439
     },
     ".opencode/skills/webnovel-write/SKILL.md": {
-      "sha256": "1c670ca24ad571bdbb79288a1d542828be66fe2bf4ca0b10277911b21111e0c8",
-      "size": 14939
+      "sha256": "7bf4ab57f8164eb0318a21eab31f1014c112781cd1e5677458f184f9f88c44b5",
+      "size": 15013
     },
     ".opencode/skills/webnovel-write/evals/evals.json": {
       "sha256": "056adc03be1e0139933040f12c60fd3e63585a4d0d7be327060ebd7738fdf250",
@@ -2345,8 +2344,8 @@
       "size": 2766
     },
     ".opencode/skills/webnovel-write-batch/SKILL.md": {
-      "sha256": "2d164c95cad9a70651999e4005d378df305e52f33c75eaf0598425bc041defb7",
-      "size": 21434
+      "sha256": "fc380e43f325f6dcfbbbc0268708fe20faf323206ef0f32cda140fe29f522a98",
+      "size": 21610
     },
     ".opencode/skills/webnovel-write-batch/references/batch-protocol.md": {
       "sha256": "71a4a57263a69267bb80857d734eea64f3d79322bfe8c6a3331a96540c3167d2",
