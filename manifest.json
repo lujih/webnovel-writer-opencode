@@ -1,7 +1,7 @@
 {
-  "version": "v4.7.2-20261221.1458",
-  "tag": "v4.7.2",
-  "updated": "2026-12-21T14:58:15Z",
+  "version": "v4.7.3",
+  "tag": "v4.7.3",
+  "updated": "2026-12-21T14:58:37Z",
   "changelog": [
     {
       "hash": "688687f",
@@ -12,6 +12,11 @@
       "hash": "978ea23",
       "type": "chore",
       "message": "chore: release v4.7.2 [skip ci]"
+    },
+    {
+      "hash": "f0d2e08",
+      "type": "chore",
+      "message": "chore: update manifest to v4.7.1-20261218.1715 [skip ci]"
     }
   ],
   "files": {
