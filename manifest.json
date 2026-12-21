@@ -1,22 +1,17 @@
 {
-  "version": "v4.7.3",
-  "tag": "v4.7.3",
-  "updated": "2026-12-21T14:58:37Z",
+  "version": "v4.7.4-20261221.1656",
+  "tag": "v4.7.4",
+  "updated": "2026-12-21T16:56:45Z",
   "changelog": [
     {
-      "hash": "688687f",
+      "hash": "b57687e",
       "type": "fix",
-      "message": "fix: \u4fee\u590d issues #37 / #38\uff08\u6570\u503c\u53d8\u5316\u884c\u88ab\u4e22\u3001strand \u5224\u5b9a\u4fe1\u4efb\u4f20\u53c2\uff09"
+      "message": "fix: \u5168\u9762\u5ba1\u67e5\u6574\u6539\uff08\u6743\u9650\u5339\u914d/\u5b88\u536b/\u53d1\u5e03/\u5b89\u88c5/\u6570\u636e\u4e00\u81f4\u6027\uff09"
     },
     {
-      "hash": "978ea23",
+      "hash": "2a65657",
       "type": "chore",
-      "message": "chore: release v4.7.2 [skip ci]"
-    },
-    {
-      "hash": "f0d2e08",
-      "type": "chore",
-      "message": "chore: update manifest to v4.7.1-20261218.1715 [skip ci]"
+      "message": "chore: release v4.7.3 [skip ci]"
     }
   ],
   "files": {
@@ -25,32 +20,32 @@
       "size": 386
     },
     ".opencode/agents/chapter-writer-agent.md": {
-      "sha256": "b78c1db21b946de8ba8bf5320a4f2e7f425377a2ae50b7f54f7327057105c0a5",
-      "size": 7043
+      "sha256": "fa3f3d1ffebf7de2925e1b980674aff14284b5c81860bcbb4820c0d6f629d0dd",
+      "size": 7045
     },
     ".opencode/agents/context-agent.md": {
       "sha256": "741f4155f0f435b9ad58b719dd2c256996edf4d3727a33b0bdb6e34a8f8cce3e",
       "size": 9290
     },
     ".opencode/agents/data-agent.md": {
-      "sha256": "02c3b964cf4df50d769443599c802a84c139376cd951595c20c21c1c444f47c8",
-      "size": 10742
+      "sha256": "bc021e7ed4ef5837cd9e216875b4f3adb84cb27b9e36cfbec299205e7d3ef815",
+      "size": 10744
     },
     ".opencode/agents/deconstruction-agent.md": {
       "sha256": "b6e1bd96210beec32cd2affdc92409604d952044db8a040e9169b0c6f2cb624b",
       "size": 9083
     },
     ".opencode/agents/observer-agent.md": {
-      "sha256": "1502a31995531adf0fb768bff24cb6c0fb5359e8b0d9fc2e4b083f31693f94bb",
-      "size": 5351
+      "sha256": "0693c39d22aedb96974fb84ef98f8d7166c6bc3cb6b167b00708a9c98ee31144",
+      "size": 5353
     },
     ".opencode/agents/references/context-agent-example.md": {
       "sha256": "5b8da19bca68db90cf89c0d3c43d1e365bcf144c85d316ab8e0dfc7d4d109622",
       "size": 3619
     },
     ".opencode/agents/reviewer.md": {
-      "sha256": "580fb7f3d0649ba1bab7777d7520978a47320aabbf385ccd20019a03aa0be867",
-      "size": 8500
+      "sha256": "fd5c0df92adbdaeca0abe0aa7d7ff907d0f9bfb0b5f7b96a1fd0839ed9e599e4",
+      "size": 8502
     },
     ".opencode/commands/wn-changes.md": {
       "sha256": "07ad9081a2169d428b5119209fe3a0c64c0041e3ea5209038b3b0a676f09afca",
@@ -69,8 +64,8 @@
       "size": 720
     },
     ".opencode/commands/wn-ssot-verify.md": {
-      "sha256": "a949c45e202c74266ff10009389bdfd9b61e0c3d73d073fdd18d49876346db6a",
-      "size": 626
+      "sha256": "0fd08f62d79a912c75c036e9593da3c75e6f6f9a7a6b6c37ac938d0361dea43e",
+      "size": 617
     },
     ".opencode/commands/wn-status.md": {
       "sha256": "d21e6ff4ad2bb1ffd36aa5a12666e2613cc630ca195befce63cd1ff394d4fcdd",
@@ -89,8 +84,8 @@
       "size": 79
     },
     ".opencode/dashboard/app.py": {
-      "sha256": "2840c470130a1b748b0d946bf420fbd3d7e2808637a1f01228a3e19dd35b7db3",
-      "size": 113113
+      "sha256": "c4538130772010579ad0f225d456d35427765ab6a3b22aded8551029766c1dfa",
+      "size": 113561
     },
     ".opencode/dashboard/frontend/design.md": {
       "sha256": "ff8771a2b6b25bc09b6739eb7dc22bfecc4e2e1c51c4111eb32c4ffee97018d7",
@@ -381,8 +376,8 @@
       "size": 73
     },
     ".opencode/dashboard/server.py": {
-      "sha256": "510f19ffbd912d472ab2720154fe7d4afbeb7d71f60753d55fa5f7265e2de110",
-      "size": 7118
+      "sha256": "dabfb63f12f64b60143ad4e03dd2872e2248bc548492aab17bfa2d5d08429396",
+      "size": 7438
     },
     ".opencode/dashboard/watcher.py": {
       "sha256": "7e9bdc8cf1211035ed9a40568e7aef6d5178b1453d4c04fdecab358530520926",
@@ -553,20 +548,16 @@
       "size": 4477
     },
     ".opencode/opencode.json": {
-      "sha256": "2e2bdd628852110a6bdf42963a1a640bf98ae7b44c351cb540a2b5bf53562d03",
-      "size": 4388
-    },
-    ".opencode/package-lock.json": {
-      "sha256": "ece852a44e1bb44a28df99eaf32ea30bafd6f30a289339200462807891f73e51",
-      "size": 17662
+      "sha256": "e109c247c2d008523eed5a5999cb07aebcb8ae057d7496c33ef78e0d076285a3",
+      "size": 4390
     },
     ".opencode/package.json": {
-      "sha256": "6bcb101df0d6dadf278b6e1db944cc654424ad4767e3115338414db43dba6be6",
-      "size": 99
+      "sha256": "bfb62e6eafd1bf6db3ca8fa70b6712d62d1ba3562451585ece7bdb56ffcd2f73",
+      "size": 25
     },
     ".opencode/plugins/write-guard.js": {
-      "sha256": "6d7a49721e34bb68fad19289eb559591c05bbd4176b57be28cdb64a3632eb54a",
-      "size": 30977
+      "sha256": "2a5261e267446997b799e78dca53c19c4ab004782bc2b54dc4307b0316374cf0",
+      "size": 37207
     },
     ".opencode/references/README.md": {
       "sha256": "9c9773b80079ac57f68080fe66614ad3473f0ec9ecf3304a58e9dec95ab04ed4",
@@ -765,8 +756,8 @@
       "size": 8458
     },
     ".opencode/scripts/data_modules/context_sources.py": {
-      "sha256": "264315b7c0c23832e2e2a4ff9c9fc8e8f9faf9c419de123df6fc803797bbeece",
-      "size": 21165
+      "sha256": "b4e866ccf8e3d650f3745104cda3066331744a44a068978e264453e1f71a873c",
+      "size": 21235
     },
     ".opencode/scripts/data_modules/context_weights.py": {
       "sha256": "7e30fa78a590028ef472c88e44f6108ad0af917a52d71994ee7bb62d2848d706",
@@ -901,12 +892,12 @@
       "size": 848
     },
     ".opencode/scripts/data_modules/migrate_agents_v2_permissions.py": {
-      "sha256": "4a62b6cb0b8521504797d016ceb3f73101baa6e88a484c2eb4de7d53090fe5de",
-      "size": 11629
+      "sha256": "8d68698ca9aba09ef6b3b3e886619d5e91df6210926526b9a5d4e71c2f1fb84d",
+      "size": 11907
     },
     ".opencode/scripts/data_modules/migrate_state_to_sqlite.py": {
-      "sha256": "2d2ee921cb90e86d7636a1e1f54ac2de25140479b6f18c79e33ae8c7ccf67d0a",
-      "size": 13488
+      "sha256": "af24f90b70eda5f29ce48a25f537c209b3e0f082bace76125d890356fc15fd08",
+      "size": 13671
     },
     ".opencode/scripts/data_modules/narrative_forecast.py": {
       "sha256": "7bef46d28bb5a8675823ed1aab14a184cfc16d953c66febbe8b772939d81cd5a",
@@ -989,8 +980,8 @@
       "size": 31623
     },
     ".opencode/scripts/data_modules/state_manager.py": {
-      "sha256": "70b74a57dd82361f6225702cd63d72dfbaddf938fbf8caaf03dadbb1e643e34e",
-      "size": 69711
+      "sha256": "735547b22737a1c2018f14a2cfd0d41dca9536636e0fb14aa450461601a6872b",
+      "size": 70782
     },
     ".opencode/scripts/data_modules/state_projection_renderer.py": {
       "sha256": "ff9c5f841982ef7b5cf0c89e0d59a12966a84212e979b341e151fb0e5beb688e",
@@ -1052,9 +1043,13 @@
       "sha256": "156f034f871065c74f88fead266fef5de23e4d8837b2a662bfc048b57cf30a2c",
       "size": 32217
     },
+    ".opencode/scripts/data_modules/tests/opencode_permission_semantics.py": {
+      "sha256": "bd4c59ee6120b26e495bdaaccd838a35bc5da5880aa185993933e8d8480fb064",
+      "size": 2201
+    },
     ".opencode/scripts/data_modules/tests/test_agent_v2_permissions.py": {
-      "sha256": "3ec3537049c3a9b5cedd1368359b3e3b6d4bd8516e5a721344dceee37812765b",
-      "size": 11514
+      "sha256": "e55350c6b90e4e3c04f46e9b5c413921e512b5ef3a1b306307bd1dda8d7c96a2",
+      "size": 13179
     },
     ".opencode/scripts/data_modules/tests/test_ambiguity_to_pending.py": {
       "sha256": "0c34aa0d85d304cb7a0f7be5ff821281b960e57cbf3370e3d665e714faa8e55a",
@@ -1221,8 +1216,8 @@
       "size": 2707
     },
     ".opencode/scripts/data_modules/tests/test_dashboard_app.py": {
-      "sha256": "6e4d15179ee5fa5e44265b2f7e325b41e9d62be8eb9b955c6f3401b3b8a4f32e",
-      "size": 14952
+      "sha256": "462cb1f3c53d4500ad17e0cb00b6ad5ea6153d0919716b7f7613ace28183f1d6",
+      "size": 15470
     },
     ".opencode/scripts/data_modules/tests/test_dashboard_ced.py": {
       "sha256": "dad0a46fd48806300a32577eea18e3c82382071e94fddc837f9bb82051dfbf17",
@@ -1273,8 +1268,8 @@
       "size": 764
     },
     ".opencode/scripts/data_modules/tests/test_dashboard_write_endpoints.py": {
-      "sha256": "537ff241458399decfc78a2fc66d25f2fea58ffa946c1e1f9f1bf7df29f71416",
-      "size": 11740
+      "sha256": "28febfe4132ccb7ea6b4ae52de122dfd0de5ea635c34bc3fbff5ec79eec5d231",
+      "size": 12495
     },
     ".opencode/scripts/data_modules/tests/test_data_modules.py": {
       "sha256": "b725653a0c33043e8d2eeac0f8bcf96a19b0439aa7ac9b5a827b64094ce10755",
@@ -1340,6 +1335,10 @@
       "sha256": "82a20c775cdef61b55a896aa6d763b9bfb9c6bc9c1f541b3caa8ec82ec11ec69",
       "size": 7175
     },
+    ".opencode/scripts/data_modules/tests/test_exception_observability.py": {
+      "sha256": "353a92405d09699d29956f578c1e4593f304c59a13521b9ce1fc50d4f04cce97",
+      "size": 2565
+    },
     ".opencode/scripts/data_modules/tests/test_export_manager.py": {
       "sha256": "637596efeb95127752c6d3bdc23dd0b2bf0c58533facb06b9c903d61c05da5e3",
       "size": 18257
@@ -1389,8 +1388,8 @@
       "size": 3672
     },
     ".opencode/scripts/data_modules/tests/test_installer_integrity.py": {
-      "sha256": "56cb2cabd65090483d30542a888997d723808488d3dad642c27e94f0f87d69c0",
-      "size": 15609
+      "sha256": "18df4cebe5c49d291e1b3a4e76122d148f53212efcdeb2dcb0e764c4c6a3cb5d",
+      "size": 18761
     },
     ".opencode/scripts/data_modules/tests/test_issues_26_to_30.py": {
       "sha256": "2aa769d175efcf4a91cb976eb51dd19d09c0fe7c5869530bb0858dff72219d49",
@@ -1413,8 +1412,8 @@
       "size": 4664
     },
     ".opencode/scripts/data_modules/tests/test_manifest_consistency.py": {
-      "sha256": "a1a637ad3e8a281290a8f7e943fb846e02703d9644237387ef0963c2fa355b0d",
-      "size": 10027
+      "sha256": "a64d018e5a47481031addc07989dfd7f63efbb2f7c678f88ae044d4bf509e88b",
+      "size": 10636
     },
     ".opencode/scripts/data_modules/tests/test_memory_bootstrap.py": {
       "sha256": "6bee5c959ba1950b5a963082777a6968c166cb785df76d3300e4da2ead9d12b3",
@@ -1512,13 +1511,17 @@
       "sha256": "ad07edefcb98ad86fbf35638e892ee1525953c4bf68be5096cc2375680014dd5",
       "size": 8956
     },
+    ".opencode/scripts/data_modules/tests/test_opencode_permission_semantics.py": {
+      "sha256": "76318353d2ef485ea13e2068c1c975f8013bc4bff2339732a81c7f53a376a81d",
+      "size": 4796
+    },
     ".opencode/scripts/data_modules/tests/test_opencode_v2_config.py": {
-      "sha256": "968f824b7f4d26bb5762e82c5bef7c887b2e1bd6be8b89b2672fd8afbd06e5c1",
-      "size": 19472
+      "sha256": "1a95e4933fe794df0978c95167c4f2994e5c25266d008398e9b81da86ca735f6",
+      "size": 19475
     },
     ".opencode/scripts/data_modules/tests/test_opencode_v2_native.py": {
-      "sha256": "00a00ba63cbfaa3ebd5fa8d9e02394383d703fdab33235fa7fd6380a2e158412",
-      "size": 11331
+      "sha256": "528bdf2c4c8aeaeb9e45679101790d4f02dd2f14c52b15044fda00c85481c8cf",
+      "size": 12173
     },
     ".opencode/scripts/data_modules/tests/test_override_dual_write.py": {
       "sha256": "d4185753dfeee6aef3ef3a448023671a18763c81d65bc1e39d418d2981c25d4e",
@@ -1609,8 +1612,8 @@
       "size": 5982
     },
     ".opencode/scripts/data_modules/tests/test_readme_accuracy.py": {
-      "sha256": "d3448e21d419ad965af3ee676f3c20fc5e6a39c9ca7d2cfbd7efc44c0a1d156b",
-      "size": 16475
+      "sha256": "058d3c0903762203ebec57c1ebffa11f6b897b98f0291b294965f9226996638e",
+      "size": 16666
     },
     ".opencode/scripts/data_modules/tests/test_reasoning_engine.py": {
       "sha256": "ee43dd3a5315e76e62df0571c5fb8a5725b8454896add20acb6a40fda55574df",
@@ -1724,6 +1727,10 @@
       "sha256": "6f8e004251d61b93c89f2025821161dfb8456077d143f0332418c72acec8e5b8",
       "size": 22354
     },
+    ".opencode/scripts/data_modules/tests/test_state_manager_sqlite_failure.py": {
+      "sha256": "4af9b09fe2880fdc0f3d4daa2dceac7c5e1dd69bb1bb5d630a3519740c108577",
+      "size": 2408
+    },
     ".opencode/scripts/data_modules/tests/test_state_projection_renderer.py": {
       "sha256": "1c9f1a641793d2deecb8f536d46975e40d97d0c35d85ad19621990ef8115e9b8",
       "size": 6163
@@ -1809,8 +1816,8 @@
       "size": 29288
     },
     ".opencode/scripts/data_modules/tests/test_workflow_hygiene.py": {
-      "sha256": "77ef801c8178d46c6d47ac5fc697cf1247f7baa2023c8898f7346805a0f30223",
-      "size": 9287
+      "sha256": "db4272696ece68ad4455ff9c54fb48efc4de921c0ec2e3a493f389a8503c1bc2",
+      "size": 11217
     },
     ".opencode/scripts/data_modules/tests/test_workflow_status_contract.py": {
       "sha256": "2f7aee12000b6f4e7ef37a0deb4246da4b3332e30d64e17a8aeb68de9b8c1ac3",
@@ -1829,8 +1836,8 @@
       "size": 6970
     },
     ".opencode/scripts/data_modules/tests/test_write_guard_plugin.py": {
-      "sha256": "d4b8e7c68b20c2a2eb7246812d3c8b89a34b5e4d6032db1627642d3992ca5a0f",
-      "size": 21946
+      "sha256": "8bbc9b87f3d74e1f37bb616a5daa8dce60a0356d9f61ca90402fcd72516be1a7",
+      "size": 25828
     },
     ".opencode/scripts/data_modules/tests/test_writing_checklist_completion.py": {
       "sha256": "8ffb7ec37f00619047088f60fa530939795d54b0afa8d3c4d6a4b19aba094d26",
