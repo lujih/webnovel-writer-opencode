@@ -8,17 +8,20 @@ import sys
 from pathlib import Path
 from typing import Any
 
-
-_STRAND_ALIASES = {
-    "quest": "quest", "主线": "quest", "任务线": "quest", "探索": "quest", "冒险": "quest",
-    "fire": "fire", "感情线": "fire", "情感线": "fire", "爱情线": "fire", "关系线": "fire",
-    "constellation": "constellation", "世界观": "constellation", "世界观线": "constellation",
-    "群像": "constellation", "设定揭示": "constellation",
-}
+try:
+    from .strand_utils import STRAND_ALIASES as _STRAND_ALIASES
+    from .strand_utils import dominant_strand, parse_strands
+except ImportError:  # 直接作为脚本运行
+    from strand_utils import STRAND_ALIASES as _STRAND_ALIASES
+    from strand_utils import dominant_strand, parse_strands
 
 
 def _normalize_strand(value: Any) -> str:
-    return _STRAND_ALIASES.get(str(value or "").strip().lower(), "")
+    """规范化为 canonical label：单值 `quest`，组合 `quest+constellation`。
+
+    无法解析时返回空串（调用方决定回退或阻断）。
+    """
+    return "+".join(parse_strands(value))
 
 
 def _contract_file(project_root: Path, chapter: int) -> Path | None:
@@ -138,6 +141,7 @@ def _check_strand_balance(
         return result
 
     intended_strand = _normalize_strand(intended_strand) or str(intended_strand or "").strip().lower()
+    contract_strand = _normalize_strand(contract_strand) or contract_strand
     # 传参与合同冲突时直接阻断：调用方不能用一个自选字符串改变判定。
     if intended_strand and contract_strand and intended_strand != contract_strand:
         result["passed"] = False
@@ -151,13 +155,14 @@ def _check_strand_balance(
         )
         return result
     effective_strand = contract_strand or intended_strand
+    effective_parts = parse_strands(effective_strand)
 
     # count consecutive same dominant
-    last = history[-1].get("dominant", "")
+    last = _row_dominant(history[-1])
     streak_chapters = []
     consecutive = 0
     for entry in reversed(history):
-        if entry.get("dominant") == last:
+        if _row_dominant(entry) == last:
             consecutive += 1
             streak_chapters.append(_safe_int(entry.get("chapter")))
         else:
@@ -174,7 +179,7 @@ def _check_strand_balance(
             )
             result["fix"] = "如非计划内，请调整卷纲/章纲的 strand 分配"
             return result
-        if effective_strand in ("fire", "constellation"):
+        if {"fire", "constellation"} & set(effective_parts):
             result["passed"] = True
             result["detail"] = (
                 f"quest 连续主导 {consecutive} 章（上限 5 章），"
@@ -188,9 +193,9 @@ def _check_strand_balance(
         return result
 
     # If intended_strand matches the missing strand, this chapter is actively fixing it
-    if effective_strand:
-        last_const = _safe_int(tracker.get("last_constellation_chapter"))
-        if effective_strand == "constellation" and (last_const == 0 or chapter - last_const > 8):
+    if effective_parts:
+        last_const = _last_seen_chapter(history, tracker, "constellation")
+        if "constellation" in effective_parts and (last_const == 0 or chapter - last_const > 8):
             result["passed"] = True
             detail_msg = "本章已设定为 constellation 线，正在修复中"
             if last_const == 0:
@@ -201,8 +206,8 @@ def _check_strand_balance(
             result["fix"] = ""
             return result
         # Similarly for fire strand intent
-        last_fire = _safe_int(tracker.get("last_fire_chapter"))
-        if effective_strand == "fire" and (last_fire == 0 or chapter - last_fire > 8):
+        last_fire = _last_seen_chapter(history, tracker, "fire")
+        if "fire" in effective_parts and (last_fire == 0 or chapter - last_fire > 8):
             result["passed"] = True
             detail_msg = "本章已设定为 fire 线，正在修复中"
             if last_fire == 0:
@@ -214,7 +219,9 @@ def _check_strand_balance(
             return result
 
     # constellation check
-    last_const = _safe_int(tracker.get("last_constellation_chapter"))
+    # issue #39：以「最近一次实际包含该 strand 节拍的章节」为准——主 strand 或
+    # 混合章（如 Quest + Constellation）的次要 strand 都算出现过。
+    last_const = _last_seen_chapter(history, tracker, "constellation")
     if last_const == 0 and chapter > 8:
         result["passed"] = False
         result["detail"] = f"constellation 从未激活（当前第{chapter}章），最高容忍 8 章"
@@ -227,6 +234,34 @@ def _check_strand_balance(
             result["fix"] = "安排世界观展示内容"
 
     return result
+
+
+def _row_strands(row: Any) -> list[str]:
+    """history 行包含的全部 strand：优先 `strands` 组合，回退旧的 `dominant`。"""
+    if not isinstance(row, dict):
+        return []
+    return parse_strands(row.get("strands")) or parse_strands(row.get("dominant"))
+
+
+def _row_dominant(row: Any) -> str:
+    if not isinstance(row, dict):
+        return ""
+    return dominant_strand(row.get("dominant")) or (
+        _row_strands(row)[0] if _row_strands(row) else ""
+    )
+
+
+def _last_seen_chapter(history: list, tracker: dict, name: str) -> int:
+    """最近一次包含 ``name`` strand 的章节号（history 与 tracker 取较大者）。"""
+    from_history = max(
+        (
+            _safe_int(row.get("chapter"))
+            for row in history
+            if isinstance(row, dict) and name in _row_strands(row)
+        ),
+        default=0,
+    )
+    return max(from_history, _safe_int(tracker.get(f"last_{name}_chapter")))
 
 
 def _quest_arc_is_planned(project_root: Path | None, streak_chapters: list[int]) -> bool:
@@ -246,7 +281,8 @@ def _quest_arc_is_planned(project_root: Path | None, streak_chapters: list[int])
         if not strand:
             continue
         checked += 1
-        if strand == "quest":
+        # 混合合同（`quest+constellation`）仍以 quest 为主，按计划内的 quest 弧算
+        if dominant_strand(strand) == "quest":
             planned += 1
     return checked >= 2 and planned == checked
 

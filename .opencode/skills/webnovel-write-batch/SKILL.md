@@ -264,14 +264,33 @@ if not d.get('passed'):
 
 **必须使用 Agent 工具调用 context-agent，不得由主流程自行整理。**
 
+任务书必须落盘到（issue #42；3 位零填充章号）：
+
+```bash
+TASK_SHEET_FILE="${PROJECT_ROOT}/.webnovel/tmp/chapter_$(printf '%03d' {N})_task_sheet.md"
+```
+
 ```text
 Agent(
   subagent_type: "context-agent",
-  prompt: "chapter={N}; project_root=${PROJECT_ROOT}; scripts_dir=${SCRIPTS_DIR}; storage_path=${PROJECT_ROOT}/.webnovel; state_file=${PROJECT_ROOT}/.webnovel/state.json（projection/read-model，仅兼容读取）。先 research，再按 本章硬性约束→CBN/CPNs/CEN→本章禁区→风格指引→dynamic_context补充参考 的顺序输出五段写作任务书。"
+  prompt: "chapter={N}; project_root=${PROJECT_ROOT}; scripts_dir=${SCRIPTS_DIR}; task_sheet_file=${TASK_SHEET_FILE}; storage_path=${PROJECT_ROOT}/.webnovel; state_file=${PROJECT_ROOT}/.webnovel/state.json（projection/read-model，仅兼容读取）。先 research，再按 本章硬性约束→CBN/CPNs/CEN→本章禁区→风格指引→dynamic_context补充参考 的顺序生成五段写作任务书，并【必须用 Write 工具把完整任务书写入 ${TASK_SHEET_FILE}】——只在回复里描述内容不算完成。写完后用 python 校验文件存在且非空，回复中给出文件路径和字节数。"
 )
 ```
 
-验证：任务书非空且包含"硬性约束"或"CBN"字样。失败或返回空→重试 1 次→仍失败则停止。
+验证（不依赖 Agent 返回文本）：
+
+```bash
+python -X utf8 - "${TASK_SHEET_FILE}" <<'PY'
+import sys
+from pathlib import Path
+p = Path(sys.argv[1])
+size = p.stat().st_size if p.is_file() else 0
+print(("OK" if size > 0 else "MISSING"), p, size)
+sys.exit(0 if size > 0 else 1)
+PY
+```
+
+失败（文件不存在/为空）→ 重试 1 次：再次调用 context-agent（prompt 追加「上次返回后未找到非空任务书文件 ${TASK_SHEET_FILE}；必须实际调用 Write 工具写入该路径并回报路径+字节数」）→ 仍失败则停止。
 
 ---
 
@@ -288,8 +307,8 @@ Agent(
 【章节】第{N}章
 【字数】2000-2500 字
 
-【写作任务书】
-{context-agent 产出的完整任务书}
+【写作任务书文件】${TASK_SHEET_FILE}
+（必须先用 Read 工具读取上面的任务书文件；不要凭记忆起草）
 
 【章纲约束】
 {从 chapter_{NNN}.json 提取的 chapter_directive.goal / time_anchor / countdown / chapter_end_open_question / must_cover_nodes / forbidden_zones}
@@ -312,8 +331,19 @@ Agent(
 CHAPTER_PATH=$(python -X utf8 "${SCRIPTS_DIR}/webnovel.py" --project-root "${PROJECT_ROOT}" chapter-path --chapter {N})
 CHAPTER_FILE="${PROJECT_ROOT}/${CHAPTER_PATH}"
 
-test -s "$CHAPTER_FILE" || { echo "❌ 章节文件为空"; exit 1; }
+python -X utf8 - "${CHAPTER_FILE}" <<'PY'
+import sys
+from pathlib import Path
+p = Path(sys.argv[1])
+size = p.stat().st_size if p.is_file() else 0
+print(("OK" if size > 0 else "MISSING"), p, size)
+sys.exit(0 if size > 0 else 1)
+PY
+```
 
+文件不存在或为空（issue #41：Agent 可能声称已写入但磁盘上没有）→ **重试 1 次**：再次调用 chapter-writer-agent（prompt 追加「上次返回后未找到非空章节文件 ${CHAPTER_FILE}；必须实际用 Write 工具写入该路径，完成后运行 python 校验 is_file()/st_size 并回报路径+字节数+汉字数」）→ 再次上面的校验；仍失败则 `exit 1` 停止。
+
+```bash
 WORDS=$(python -c "
 import re
 t = open('$CHAPTER_FILE', encoding='utf-8').read()
@@ -425,7 +455,7 @@ python -X utf8 "${SCRIPTS_DIR}/skill_runner.py" clean-tmp --project-root "${PROJ
 ```text
 Agent(
   subagent_type: "data-agent",
-  prompt: "chapter={N}; chapter_file=${CHAPTER_FILE}; project_root=${PROJECT_ROOT}; scripts_dir=${SCRIPTS_DIR}。从正文提取事实，生成 .webnovel/tmp/ 下的 fulfillment_result.json、disambiguation_result.json、extraction_result.json；不直接写 state/index/summaries/memory。"
+  prompt: "chapter={N}; chapter_file=${CHAPTER_FILE}; project_root=${PROJECT_ROOT}; scripts_dir=${SCRIPTS_DIR}。从正文提取事实，生成 .webnovel/tmp/ 下的 fulfillment_result.json、disambiguation_result.json、extraction_result.json；不直接写 state/index/summaries/memory。fulfillment_result.json 顶层必须含 planned_nodes / covered_nodes / missed_nodes / extra_nodes 四个数组（没有额外节点写 []）；disambiguation_result.json 顶层必须含 pending 数组。"
 )
 ```
 

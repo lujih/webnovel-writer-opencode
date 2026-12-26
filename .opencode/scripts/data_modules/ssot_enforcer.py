@@ -1171,22 +1171,49 @@ def verify_consistency(project_root: Path) -> list[dict]:
     # `plot_threads.foreshadowing`，而 `world_rules` / `reader_promises` 是
     # `rebuild_state_json` 回放时临时产出的视图。state.json 里没有它们不是
     # 漂移——此前按 warning 报，`projections retry` 永远修不掉（issue #30）。
-    _EVENT_ONLY_FIELDS = frozenset({"world_rules", "reader_promises"})
+    # 这些字段**不由 state 投影持久化**：`state_projection_writer` 只增量维护
+    # state_deltas / foreshadowing / strand_tracker，而 world_rules /
+    # reader_promises / artifacts / override_rules 只是 `rebuild_state_json`
+    # 回放时产出的视图（权威数据在 memory / index.db / override_contracts.json）。
+    #
+    # issue #30 追加报告：artifacts 也在此列——旧逻辑把它当 state 持久化字段，
+    # 报 `State has 0 artifacts, event log projects 229` 并建议 retry，而
+    # 单章 `projections retry` 永远不会往 state.json 写 artifacts，警告恒不消失。
+    # 对这类字段：state 里缺失或只是历史快照都不算漂移，只报 INFO 并写明权威位置。
+    _EVENT_ONLY_FIELDS = frozenset({
+        "world_rules", "reader_promises", "artifacts", "override_rules",
+    })
+    _EVENT_ONLY_AUTHORITY = {
+        "world_rules": "memory 投影 / 事件回放",
+        "reader_promises": "memory 投影 / 事件回放",
+        "artifacts": "index.db（artifact_obtained → index/vector 投影）",
+        "override_rules": "override_contracts.json 与事件日志",
+    }
 
     for field in ("relationships", "world_rules", "reader_promises", "artifacts", "override_rules"):
         actual_val = actual_state.get(field)
         expected_val = expected.get(field)
-        if field in _EVENT_ONLY_FIELDS and actual_val is None:
-            if expected_val:
-                drifts.append({
-                    "severity": "info",
-                    "field": field,
-                    "expected_count": len(expected_val or []),
-                    "detail": (
-                        f"state.json 不持久化 {field}（由事件回放产出，权威视图在投影/查询侧）；"
-                        f"事件可回放 {len(expected_val or [])} 条，不视为漂移"
-                    ),
-                })
+        if field in _EVENT_ONLY_FIELDS:
+            expected_count = len(expected_val or [])
+            if actual_val is None and not expected_count:
+                continue
+            actual_count = len(actual_val) if isinstance(actual_val, (list, dict)) else 0
+            if actual_val is None:
+                state_desc = "不持久化该字段"
+            elif isinstance(actual_val, list) and actual_count != expected_count:
+                state_desc = f"含 {actual_count} 条历史快照（不由增量投影维护，已过期）"
+            else:
+                state_desc = f"含 {actual_count} 条"
+            drifts.append({
+                "severity": "info",
+                "field": field,
+                "actual_count": actual_count if actual_val is not None else None,
+                "expected_count": expected_count,
+                "detail": (
+                    f"{state_desc}；权威位置：{_EVENT_ONLY_AUTHORITY.get(field, '事件回放')}；"
+                    f"事件可回放 {expected_count} 条，state.json 不是该字段的读模型，不视为漂移"
+                ),
+            })
             continue
         # 形状不同则计数不可比：真实项目的 relationships 是按角色/关系名分组的
         # dict（update_state.py 写入），而回放按事件产出边 list。拿 dict 的键数

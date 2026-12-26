@@ -17,12 +17,14 @@ from pathlib import Path
 
 try:
     from .entity_index_utils import flatten_entities
+    from .strand_utils import canonical_strand
     from .story_event_schema import StoryEvent
 except ImportError:
     # __main__ fallback — add parent dir to path for sibling imports
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
     from data_modules.entity_index_utils import flatten_entities  # noqa: F811
     from runtime_compat import enable_windows_utf8_stdio  # noqa: F811
+    from strand_utils import canonical_strand  # noqa: F811
     from story_event_schema import StoryEvent  # noqa: F811
 else:
     from runtime_compat import enable_windows_utf8_stdio
@@ -1068,8 +1070,12 @@ def _consumed_line_count(heading: str, produced: list[dict]) -> int:
 
 
 def _load_contract_dominant_strand(project_root: Path, chapter: int) -> str:
-    """从章节合同读取 dominant_strand；只接受状态投影认识的三种 strand。"""
-    allowed = {"quest", "fire", "constellation"}
+    """从章节合同读取 strand，返回规范化标签（支持 `Quest + Constellation` 组合）。
+
+    issue #39：此前只接受单值，组合值返回空串 → 投影不记录该章 → 数章后
+    `check-structural` 误报 constellation 超限。组合返回 `quest+constellation`，
+    由状态投影解析出主/次 strand（主在前）。
+    """
     chapters_dir = project_root / ".story-system" / "chapters"
     for pattern in (f"chapter_{chapter:03d}.json", f"chapter_{chapter:04d}.json"):
         path = chapters_dir / pattern
@@ -1088,8 +1094,8 @@ def _load_contract_dominant_strand(project_root: Path, chapter: int) -> str:
                 containers.append(value)
         for container in containers:
             for key in ("dominant_strand", "strand"):
-                candidate = str(container.get(key) or "").strip().lower()
-                if candidate in allowed:
+                candidate = canonical_strand(container.get(key))
+                if candidate:
                     return candidate
     return ""
 

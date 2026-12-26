@@ -303,7 +303,10 @@ def main() -> None:
     p_cs = sub.add_parser("check-structural")
     p_cs.add_argument("--project-root", required=True)
     p_cs.add_argument("--chapter", type=int, required=True)
-    p_cs.add_argument("--intended-strand", choices=["quest", "fire", "constellation"], default=None)
+    # 不再限定单值：章级合同可能写组合（如 `Quest + Constellation`，连续 #39）。
+    # 解析与校验统一在 structural_checker.parse_strands / _check_strand_balance。
+    p_cs.add_argument("--intended-strand", default=None,
+                      help="本章合同 strand（单值或组合，如 'quest' / 'quest + constellation'）")
     p_cs.add_argument("--output", default=None, help="直接写入文件（避免 shell 重定向编码问题）")
     p_cs.add_argument("--format", choices=["json", "text"], default="json")
     p_cs.set_defaults(func=cmd_check_structural)

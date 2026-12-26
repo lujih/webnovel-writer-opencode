@@ -31,6 +31,13 @@ FULFILLMENT_LIST_FIELDS = (
     "missed_nodes",
     "extra_nodes",
 )
+#: 顶层必须显式给出的字段。`extra_nodes` 不在此列（issue #40）：它常被漏写，
+#: 缺失等价于「没有额外节点」，由 `FulfillmentResult` 补默认值 `[]`。
+FULFILLMENT_REQUIRED_FIELDS = (
+    "planned_nodes",
+    "covered_nodes",
+    "missed_nodes",
+)
 
 EVENT_TYPE_ALIASES = {
     "character_state": "character_state_changed",
@@ -208,17 +215,26 @@ class ReviewResult(CommitArtifactModel):
 class FulfillmentResult(CommitArtifactModel):
     artifact_name: ClassVar[str] = "fulfillment_result"
     wrapper_key: ClassVar[str | None] = "fulfillment"
-    required_top_level_fields: ClassVar[tuple[str, ...]] = FULFILLMENT_LIST_FIELDS
+    # issue #40：data-agent 偶尔只产出 planned/covered/missed 三个字段，
+    # 缺 extra_nodes 不是语义错误（就是没有额外节点），没必要 precommit 整章阻断。
+    required_top_level_fields: ClassVar[tuple[str, ...]] = FULFILLMENT_REQUIRED_FIELDS
 
     planned_nodes: list[Any]
     covered_nodes: list[Any]
     missed_nodes: list[Any]
-    extra_nodes: list[Any]
+    extra_nodes: list[Any] = Field(default_factory=list)
 
-    @field_validator(*FULFILLMENT_LIST_FIELDS, mode="before")
+    @field_validator(*FULFILLMENT_REQUIRED_FIELDS, mode="before")
     @classmethod
     def validate_list_fields(cls, value: Any, info: ValidationInfo) -> Any:
         return _ensure_list(cls.artifact_name, info.field_name, value)
+
+    @field_validator("extra_nodes", mode="before")
+    @classmethod
+    def normalize_extra_nodes(cls, value: Any) -> Any:
+        if value is None:
+            return []
+        return _ensure_list(cls.artifact_name, "extra_nodes", value)
 
 
 class DisambiguationResult(CommitArtifactModel):

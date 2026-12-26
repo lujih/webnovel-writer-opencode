@@ -43,20 +43,21 @@ def test_dict_relationships_vs_event_list_is_not_reported_as_drift(tmp_path):
 def test_same_shape_mismatch_is_still_reported(tmp_path):
     """两侧都是 list 且数量确实不同时，仍须报漂移（不能把检查一并关掉）。
 
-    注意 rebuild_state_json 对这些字段总是产出 list，所以「同形状」在实践中
-    就是 list vs list；state 侧写成 dict 时会被跳过（见上一个用例）。
+    用 ``relationships``（list 形状）作为样例：它由增量 state 投影维护。
+    ``artifacts`` 等 event-only 字段不参与增量 state 投影，见下方 #30 用例。
     """
     (tmp_path / ".webnovel").mkdir(exist_ok=True)
     (tmp_path / ".webnovel" / "state.json").write_text(json.dumps({
         "progress": {"current_chapter": 0, "chapter_status": {}},
-        "artifacts": [],  # 事件日志会投影出 1 个 → 0 vs 1 是真实漂移
+        "relationships": [],  # 事件日志会投影出 1 条边 → 0 vs 1 是真实漂移
     }, ensure_ascii=False), encoding="utf-8")
-    publish_event(tmp_path, "artifact_obtained",
-                  {"artifact_id": "sword", "name": "长剑", "owner": "chen_sheng"}, chapter=1)
+    publish_event(tmp_path, "relationship_changed",
+                  {"from_entity": "chen_sheng", "to_entity": "su_wan",
+                   "relationship_type": "盟友"}, chapter=1)
     publish_event(tmp_path, "chapter_status_changed", {"status": "committed"}, chapter=1)
 
     fields = [d.get("field") for d in _warnings(tmp_path)]
-    assert "artifacts" in fields, "同形状下的真实数量漂移必须仍被检出"
+    assert "relationships" in fields, "同形状下的真实数量漂移必须仍被检出"
 
 
 def test_matching_list_counts_reports_nothing(tmp_path):

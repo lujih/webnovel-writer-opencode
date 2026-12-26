@@ -134,18 +134,40 @@ python -X utf8 "${SCRIPTS_DIR}/webnovel.py" --project-root "${PROJECT_ROOT}" \
 - 对齐度（`alignment_score`）高 = 与既有章纲吻合；低 = 选它意味着要改章纲，需向用户说明。
 - 选支后回到 Step 1 正常生成任务书（预报已写入章纲，context-agent 会读到）。
 
-### Step 1：context-agent 生成写作任务书
+### Step 1：context-agent 生成写作任务书（必须落盘）
 
 必须使用 `Agent` 工具调用 `context-agent`，不得由主流程自行整理任务书。
+
+任务书固定落盘到（3 位零填充章号）：
+
+```bash
+TASK_SHEET_FILE="${PROJECT_ROOT}/.webnovel/tmp/chapter_$(printf '%03d' {chapter_num})_task_sheet.md"
+```
 
 ```text
 Agent(
   subagent_type: "context-agent",
-  prompt: "chapter={chapter_num}; project_root=${PROJECT_ROOT}; scripts_dir=${SCRIPTS_DIR}; storage_path=${PROJECT_ROOT}/.webnovel; state_file=${PROJECT_ROOT}/.webnovel/state.json（projection/read-model，仅兼容读取）。先 research，再按 本章硬性约束→CBN/CPNs/CEN→本章禁区→风格指引→dynamic_context补充参考 的顺序输出五段写作任务书。"
+  prompt: "chapter={chapter_num}; project_root=${PROJECT_ROOT}; scripts_dir=${SCRIPTS_DIR}; task_sheet_file=${TASK_SHEET_FILE}; storage_path=${PROJECT_ROOT}/.webnovel; state_file=${PROJECT_ROOT}/.webnovel/state.json（projection/read-model，仅兼容读取）。先 research，再按 本章硬性约束→CBN/CPNs/CEN→本章禁区→风格指引→dynamic_context补充参考 的顺序生成五段写作任务书，并【必须用 Write 工具把完整任务书写入 ${TASK_SHEET_FILE}】——只在回复里描述内容不算完成。写完后用 python 校验文件存在且非空，回复中给出文件路径和字节数。"
 )
 ```
 
-产物：一份写作任务书，能独立支撑 Step 2 起草。
+**主流程校验（不依赖 Agent 返回文本，issue #42）：**
+
+```bash
+python -X utf8 - "${TASK_SHEET_FILE}" <<'PY'
+import sys
+from pathlib import Path
+p = Path(sys.argv[1])
+size = p.stat().st_size if p.is_file() else 0
+print(("OK" if size > 0 else "MISSING"), p, size)
+sys.exit(0 if size > 0 else 1)
+PY
+```
+
+- 校验失败（文件不存在或为空）→ **重试 1 次**：再次调用 context-agent，prompt 追加「上次返回后未找到非空任务书文件 ${TASK_SHEET_FILE}；必须实际调用 Write 工具写入该路径，并用 python 校验后回报路径 + 字节数」→ 再校验一次。
+- 仍失败 → `echo "❌ Step 1 任务书未落盘: ${TASK_SHEET_FILE}"; exit 1`，不得进入 Step 2。
+
+产物：`${TASK_SHEET_FILE}`（一份五段写作任务书，能独立支撑 Step 2 起草）。
 
 ```bash
 python -X utf8 "${SCRIPTS_DIR}/webnovel.py" --project-root "${PROJECT_ROOT}" \
@@ -159,15 +181,26 @@ python -X utf8 "${SCRIPTS_DIR}/webnovel.py" --project-root "${PROJECT_ROOT}" \
 ```text
 Agent(
   subagent_type: "chapter-writer-agent",
-  prompt: "project_root=${PROJECT_ROOT}; scripts_dir=${SCRIPTS_DIR}; chapter={chapter_num}。根据 Step 1 产出的写作任务书起草正文。使用 chapter-path CLI 确定输出路径，写入正文文件。"
+  prompt: "project_root=${PROJECT_ROOT}; scripts_dir=${SCRIPTS_DIR}; chapter={chapter_num}; task_sheet_file=${TASK_SHEET_FILE}。先 Read 写作任务书 ${TASK_SHEET_FILE}，再根据它起草正文。使用 chapter-path CLI 确定输出路径，用 Write 工具写入正文文件；写完后必须用 python 校验文件存在且非空，并在回复中给出路径、字节数、汉字数。"
 )
 ```
 
 ```bash
-# 不依赖 Agent 返回文本，直接校验章节文件
+# 不依赖 Agent 返回文本，直接校验章节文件（issue #41：回复称成功≠文件存在）
 CHAPTER_PATH=$(python -X utf8 "${SCRIPTS_DIR}/webnovel.py" --project-root "${PROJECT_ROOT}" chapter-path --chapter {chapter_num})
-test -s "${PROJECT_ROOT}/${CHAPTER_PATH}" || { echo "❌ 章节文件未生成或为空"; exit 1; }
+CHAPTER_FILE="${PROJECT_ROOT}/${CHAPTER_PATH}"
+python -X utf8 - "${CHAPTER_FILE}" <<'PY'
+import sys
+from pathlib import Path
+p = Path(sys.argv[1])
+size = p.stat().st_size if p.is_file() else 0
+print(("OK" if size > 0 else "MISSING"), p, size)
+sys.exit(0 if size > 0 else 1)
+PY
 ```
+
+- 校验失败（`MISSING` 或退出码非 0）→ **重试 1 次**：再次调用 chapter-writer-agent，prompt 追加「上次返回后未找到非空章节文件 ${CHAPTER_FILE}；必须实际用 Write 工具写入该路径，完成后运行 python 校验 is_file()/st_size，并回报路径 + 字节数 + 汉字数」→ 再校验一次。
+- 仍失败 → `echo "❌ 章节文件未生成或为空: ${CHAPTER_FILE}"; exit 1`。
 
 ```bash
 python -X utf8 "${SCRIPTS_DIR}/webnovel.py" --project-root "${PROJECT_ROOT}" \
@@ -292,7 +325,7 @@ python -X utf8 "${SCRIPTS_DIR}/data_modules/observer_settler.py" \
 ```text
 Agent(
   subagent_type: "data-agent",
-  prompt: "project_root={PROJECT_ROOT}; chapter={chapter_num}。extraction_result 已由 settler 生成在 {PROJECT_ROOT}/.webnovel/tmp/extraction_result.json。只产出 fulfillment_result.json 和 disambiguation_result.json。不重新提取事实。"
+  prompt: "project_root={PROJECT_ROOT}; chapter={chapter_num}。extraction_result 已由 settler 生成在 {PROJECT_ROOT}/.webnovel/tmp/extraction_result.json。只产出 fulfillment_result.json 和 disambiguation_result.json。不重新提取事实。fulfillment_result.json 顶层必须含 planned_nodes / covered_nodes / missed_nodes / extra_nodes 四个数组（没有额外节点写 []）；disambiguation_result.json 顶层必须含 pending 数组。"
 )
 ```
 

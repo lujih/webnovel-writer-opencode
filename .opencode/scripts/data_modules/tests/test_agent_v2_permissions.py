@@ -236,9 +236,9 @@ class TestPerAgentToolFit:
         "chapter-writer-agent.md",  # 写章节文件
         "data-agent.md",           # 原 tools 声明了 write
         "observer-agent.md",       # 原 tools 声明了 write
+        "context-agent.md",        # issue #42：任务书必须写入 .webnovel/tmp/chapter_{NNN}_task_sheet.md
     }
     MUST_NOT_EDIT = {
-        "context-agent.md",        # 只组装上下文，原 tools 未声明 write
         "deconstruction-agent.md",  # 正文明写「只返回结构化结果，不写任何文件」
     }
 

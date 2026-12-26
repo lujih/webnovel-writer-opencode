@@ -108,6 +108,10 @@ class ChapterCommitService:
         disambiguation_result: Dict[str, Any],
         extraction_result: Dict[str, Any],
     ) -> Dict[str, Any]:
+        # issue #40：`extra_nodes` 遗漏/None 等价于「没有额外节点」，统一补成 []，
+        # 让提交产物里的 fulfillment_result 与 outline_snapshot 形状一致。
+        if isinstance(fulfillment_result, dict) and fulfillment_result.get("extra_nodes") is None:
+            fulfillment_result = {**fulfillment_result, "extra_nodes": []}
         # Classify missed nodes: CBN → blocking, CPN → warning, CEN → warning.
         # Non-dict nodes (plain strings) are treated as blocking for backward compat.
         missed = list(fulfillment_result.get("missed_nodes") or [])

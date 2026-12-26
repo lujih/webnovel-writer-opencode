@@ -68,7 +68,7 @@ permissions:
 
 从调用方 prompt 中接收：
 - **章节号 N** 和 **目标字数**（默认 2000-2500）
-- **写作任务书**（context-agent 产出，含硬性约束/CBN/CPNs/CEN/禁区/风格指引）
+- **写作任务书**（context-agent 产出的 `${TASK_SHEET_FILE}`，默认 `${PROJECT_ROOT}/.webnovel/tmp/chapter_{N:03d}_task_sheet.md`；必须先用 Read 工具读取该文件，读不到就报阻断，不要凭记忆起草）
 - **章纲约束**（chapter_directive.goal、time_anchor、countdown 等）
 - **润色指南摘要**（polish-guide / typesetting / style-adapter 关键规则）
 - **（修复轮）审查反馈**：blocking issue 列表，格式 `[category] description (位置: location)`
@@ -131,7 +131,24 @@ CHAPTER_FILE="${PROJECT_ROOT}/${CHAPTER_PATH}"
 
 ### Step E: 验证
 
-用 python 检查文件存在且非空，统计中文字数。字数 < 1500 时回到 Step B 补充正文。
+**必须实际运行**下面的 python 校验（不要凭 Write 工具的回执想象结果），把输出原样作为完成依据：
+
+```bash
+python -X utf8 - "${CHAPTER_FILE}" <<'PY'
+import re, sys
+from pathlib import Path
+p = Path(sys.argv[1])
+if not p.is_file():
+    print(f"❌ NOT_FOUND {p}"); sys.exit(1)
+raw = p.read_bytes()
+text = raw.decode("utf-8", errors="replace")
+han = len(re.findall(r"[\u4e00-\u9fff]", text))
+print(f"{'✅' if raw and han >= 1500 else '❌'} {p} bytes={len(raw)} chars={han}")
+sys.exit(0 if raw and han >= 1500 else 1)
+PY
+```
+
+字数 < 1500 或校验失败时回到 Step B 补充正文，然后重新写入并**重新运行**上面的校验。
 
 ## 4. 约束
 
@@ -144,7 +161,11 @@ CHAPTER_FILE="${PROJECT_ROOT}/${CHAPTER_PATH}"
 ## 5. ⛔ 强制输出约束
 
 完成正文后，**必须**使用 Write 工具将正文写入 `${CHAPTER_FILE}`。
-在结束响应前，确认文件已写入且非空。若写入失败或文件为空，不要声称任务完成。
+
+**只有 Step E 的 python 校验（`is_file()` / `st_size` / 汉字数）实际通过后，才可以在最终回复中声称完成。** 回复必须包含校验输出里的三项事实：文件路径、`bytes=…`、`chars=…`。
+
+- 写入工具报错、文件不存在、字节为 0 或字数不足 → 不得声称「文件已写入」；按 §6 重试 1 次，仍失败则明确写「写入失败：<原因>」。
+- issue #41：曾出现回复「文件已写入」但磁盘上文件不存在——**以校验命令的输出为准，不以工具回执或记忆为准**。
 
 ## 6. 错误处理
 

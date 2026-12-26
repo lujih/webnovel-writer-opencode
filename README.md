@@ -223,8 +223,8 @@ webnovel-writer/                  # 仓库根目录（OpenCode 工作区）
 │   │
 │   └── scripts/                  # Python 核心脚本
 │       ├── webnovel.py           # CLI 统一入口（44 个子命令）
-│       ├── data_modules/         # 核心数据模块（82 个）
-│       └── tests/                # 测试（199 个测试文件，3053 用例）
+│       ├── data_modules/         # 核心数据模块（83 个）
+│       └── tests/                # 测试（200 个测试文件，3072 用例）
 │
 └── docs/                         # 文档
     ├── architecture/             # 系统架构

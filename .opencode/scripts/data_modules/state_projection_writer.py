@@ -15,6 +15,7 @@ from typing import Any
 import filelock
 
 from .commit_artifacts import extraction_dict, extraction_list, extraction_text
+from .strand_utils import VALID_STRANDS, dominant_strand, parse_strands
 from .story_contracts import read_json_if_exists
 
 try:
@@ -381,16 +382,17 @@ class StateProjectionWriter:
         return coerce_loop_content(payload, event)
 
     def _apply_strand_tracker(self, state: dict, chapter: int, commit_payload: dict) -> bool:
-        strand = self._dominant_strand(commit_payload)
-        if chapter <= 0 or not strand:
+        strands = self._strand_list(commit_payload)
+        if chapter <= 0 or not strands:
             return False
+        strand = strands[0]
 
         tracker = state.get("strand_tracker")
         if not isinstance(tracker, dict):
             tracker = {}
             state["strand_tracker"] = tracker
 
-        valid = ("quest", "fire", "constellation")
+        valid = VALID_STRANDS
         for name in valid:
             tracker.setdefault(f"last_{name}_chapter", 0)
         tracker.setdefault("current_dominant", None)
@@ -406,21 +408,40 @@ class StateProjectionWriter:
             if not isinstance(row, dict):
                 continue
             row_chapter = self._safe_int(row.get("chapter"))
-            row_strand = str(row.get("dominant") or "").strip().lower()
-            if row_chapter <= 0 or row_strand not in valid:
+            # issue #39：混合章记录完整组合（strands）；旧行只有 dominant，
+            # 按单值处理。`row["dominant"]` 仍是主 strand。
+            row_strands = parse_strands(row.get("strands")) or parse_strands(row.get("dominant"))
+            row_strand = dominant_strand(row.get("dominant")) or (
+                row_strands[0] if row_strands else ""
+            )
+            if row_chapter <= 0 or not row_strands or row_strand not in valid:
                 continue
             if row_chapter == chapter:
-                replaced_strands.add(row_strand)
+                replaced_strands.update(row_strands)
                 continue
-            cleaned.append({"chapter": row_chapter, "dominant": row_strand})
-        cleaned.append({"chapter": chapter, "dominant": strand})
+            entry = {"chapter": row_chapter, "dominant": row_strand}
+            if len(row_strands) > 1:
+                entry["strands"] = row_strands
+            cleaned.append(entry)
+        new_entry = {"chapter": chapter, "dominant": strand}
+        if len(strands) > 1:
+            new_entry["strands"] = strands
+        cleaned.append(new_entry)
         cleaned.sort(key=lambda row: row["chapter"])
         if len(cleaned) > 50:
             cleaned = cleaned[-50:]
         tracker["history"] = cleaned
 
         for name in valid:
-            history_last = max((row["chapter"] for row in cleaned if row["dominant"] == name), default=0)
+            # 「最近一次包含该 strand 的章节」= 主 strand 或任一混合次要 strand
+            # （issue #39：Quest + Constellation 章必须刷新 last_constellation_chapter）。
+            history_last = max(
+                (
+                    row["chapter"] for row in cleaned
+                    if name in (row.get("strands") or [row["dominant"]])
+                ),
+                default=0,
+            )
             existing_last = 0 if name in replaced_strands else self._safe_int(tracker.get(f"last_{name}_chapter"))
             tracker[f"last_{name}_chapter"] = max(
                 existing_last,
@@ -439,6 +460,11 @@ class StateProjectionWriter:
         return True
 
     def _dominant_strand(self, commit_payload: dict) -> str:
+        strands = self._strand_list(commit_payload)
+        return strands[0] if strands else ""
+
+    def _strand_list(self, commit_payload: dict) -> list[str]:
+        """本章包含的全部 strand（主 strand 在前）。支持 `Quest + Constellation` 组合。"""
         chapter_meta = extraction_dict(commit_payload, "chapter_meta")
         raw = (
             extraction_text(commit_payload, "dominant_strand")
@@ -447,8 +473,7 @@ class StateProjectionWriter:
             or chapter_meta.get("strand")
             or ""
         )
-        strand = str(raw or "").strip().lower()
-        return strand if strand in {"quest", "fire", "constellation"} else ""
+        return parse_strands(raw)
 
     def _project_total_words(self, chapter_status: dict) -> int:
         total = 0

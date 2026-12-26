@@ -130,6 +130,19 @@ python -X utf8 "${SCRIPTS_DIR}/webnovel.py" --project-root "{project_root}" chap
 - `fulfillment_result.json`：大纲履约（覆盖/遗漏节点）
 - `disambiguation_result.json`：消歧状态
 
+`fulfillment_result.json` 顶层必须含四个数组字段（`extra_nodes` 缺失时 schema 已默认补 `[]`，但请显式写出，便于人工核对；issue #40）：
+
+```json
+{
+  "planned_nodes": ["本章计划覆盖的节点"],
+  "covered_nodes": ["正文中已覆盖的节点"],
+  "missed_nodes": [],
+  "extra_nodes": []
+}
+```
+
+`disambiguation_result.json` 顶层必须含 `pending` 数组（无待消歧项写 `[]`）。
+
 `extraction_result.json` 由 observer-agent + settler 提前生成（详见 webnovel-write SKILL.md 5.1a/5.1b）。data-agent 收到 settler 的 extraction 后只做契约校验，不重新提取。
 
 **回退模式**：当 observer 不可用或 `--fast` 模式时，data-agent 仍需自主生成 extraction_result.json（含 `accepted_events`、`state_deltas`、`entity_deltas`、`entities_appeared`、`scenes`、`summary_text`；`dominant_strand` **必须优先从合同读取**）

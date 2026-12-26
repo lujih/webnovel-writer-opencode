@@ -24,6 +24,32 @@ permissions:
   - action: shell
     resource: "*"
     effect: allow
+  # issue #42：任务书要真正落盘到 .webnovel/tmp/chapter_{NNN}_task_sheet.md，
+  # 只在回复里描述不算完成——因此需要 edit（Write）权限，SSOT 文件仍 deny。
+  - action: edit
+    resource: "*"
+    effect: allow
+  - action: edit
+    resource: "*.webnovel/state.json"
+    effect: deny
+  - action: edit
+    resource: "*.webnovel/index.db"
+    effect: deny
+  - action: edit
+    resource: "*.webnovel/vectors.db"
+    effect: deny
+  - action: edit
+    resource: "*.webnovel/memory_scratchpad.json"
+    effect: deny
+  - action: edit
+    resource: "*.story-system/events/*"
+    effect: deny
+  - action: edit
+    resource: "*.story-system/MASTER_SETTING.json"
+    effect: deny
+  - action: edit
+    resource: "*.story-system/commits/*"
+    effect: deny
 
 ---
 
@@ -54,7 +80,7 @@ fi
 
 ## 2. 工具
 
-`Read`/`Grep`/`Bash`。
+`Read`/`Grep`/`Bash`/`Write`。写文件只允许写本步骤的任务书（见 §7）；state/index/事件/合同等 SSOT 文件一律不写。
 
 ### 核心命令
 
@@ -169,7 +195,28 @@ python -X utf8 "${SCRIPTS_DIR}/webnovel.py" --project-root "{project_root}" extr
 
 ## 7. 输出格式
 
-只输出一份五段任务书。
+### 7.0 任务书必须落盘（issue #42）
+
+**完成后必须调用 Write 工具**，把完整的五段任务书写入调用方传入的 `task_sheet_file`；
+未传时使用默认路径：
+
+```
+{project_root}/.webnovel/tmp/chapter_{NNN}_task_sheet.md
+```
+
+其中 `{NNN}` 是 3 位补零章节号（第 81 章 → `chapter_081_task_sheet.md`）。
+
+- **只把任务书贴在回复文本里不算完成**：主流程（Step 2）读的是这个文件，文件不存在即判定 Step 1 失败并重试。
+- 写完后必须用 Bash 跑一次校验，确认文件真实存在且非空：
+
+```bash
+python -X utf8 -c "import os,sys; p=sys.argv[1]; b=os.path.getsize(p) if os.path.isfile(p) else 0; print(('✅' if b>0 else '❌'), p, b, 'bytes'); sys.exit(0 if b>0 else 1)" "${TASK_SHEET_FILE}"
+```
+
+- 回复只报告：任务书**文件路径** + **字节数**（上面命令的输出），可附一句摘要；不要再次粘贴整份任务书。
+- 若遍历工具失败/文件为空：重试 1 次；仍失败必须在回复开头明确写「任务书写入失败」，不得声称完成。
+
+### 7.1 五段任务书内容
 
 ### 1. 开篇委托
 书名、章号、标题、一句话目标。
